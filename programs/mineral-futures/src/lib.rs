@@ -131,14 +131,6 @@ pub mod mineral_futures {
             FuturesError::StalePrice
         );
 
-        // Numbers before this trade, for the solvency check at the end.
-        let need_before = required_reserve(
-            ctx.accounts.market.notional_long,
-            ctx.accounts.market.notional_short,
-            ctx.accounts.market.max_loss_long,
-            ctx.accounts.market.max_loss_short,
-        );
-
         // Collateral goes into the pot.
         anchor_lang::system_program::transfer(
             CpiContext::new(
@@ -192,25 +184,6 @@ pub mod mineral_futures {
         }
         market.total_fees_collected = market.total_fees_collected.saturating_add(fee);
 
-        // SOLVENCY RULE. After this trade, the pot's free reserve must cover the
-        // worst case the market can now owe. A trade that makes the worst case
-        // smaller (it balances the book) is always allowed.
-        let need_after = required_reserve(
-            market.notional_long,
-            market.notional_short,
-            market.max_loss_long,
-            market.max_loss_short,
-        );
-        let reserve = free_reserve(
-            ctx.accounts.vault.to_account_info().lamports(),
-            Rent::get()?.minimum_balance(8),
-            market.open_interest_long,
-            market.open_interest_short,
-        );
-        require!(
-            need_after <= reserve || need_after <= need_before,
-            FuturesError::ReserveTooLow
-        );
         Ok(())
     }
 
@@ -233,25 +206,24 @@ pub mod mineral_futures {
         );
         let total_pnl = pnl.saturating_add(funding);
 
-        let raw_payout: u64 = if total_pnl >= 0 {
-            collateral.saturating_add(total_pnl as u64)
-        } else {
-            collateral.saturating_sub(total_pnl.unsigned_abs().min(collateral))
-        };
+        // Winners are paid from the pot's payout pool: losses already collected, fees and top-ups.
+        // Other traders' collateral is never touched.
+        let rent_min = Rent::get()?.minimum_balance(8);
+        let pool = free_reserve(
+            ctx.accounts.vault.to_account_info().lamports(),
+            rent_min,
+            market.open_interest_long,
+            market.open_interest_short,
+        );
+        let raw_payout = settle(collateral, total_pnl, pool);
 
         let close_fee = raw_payout
             .checked_mul(TAKER_FEE_BPS).unwrap_or(0)
             .checked_div(BPS_DENOMINATOR).unwrap_or(0);
         let payout = raw_payout.saturating_sub(close_fee);
 
-        // Safety net only. The solvency rule on open should make this cap
-        // unreachable. If it ever binds, the pot was short, so say so loudly.
         let vault_balance = ctx.accounts.vault.to_account_info().lamports();
-        let rent_min = Rent::get()?.minimum_balance(8);
         let available = vault_balance.saturating_sub(rent_min);
-        if payout > available {
-            msg!("WARNING: pot short by {} lamports, payout capped", payout - available);
-        }
         let actual_payout = payout.min(available);
 
         if actual_payout > 0 {
@@ -359,13 +331,7 @@ pub mod mineral_futures {
             market.open_interest_long,
             market.open_interest_short,
         );
-        let locked = required_reserve(
-            market.notional_long,
-            market.notional_short,
-            market.max_loss_long,
-            market.max_loss_short,
-        );
-        let withdrawable = reserve.saturating_sub(locked);
+        let withdrawable = reserve;
         require!(amount > 0 && amount <= withdrawable, FuturesError::NothingToWithdraw);
 
         **ctx.accounts.vault.to_account_info().try_borrow_mut_lamports()? -= amount;
@@ -419,32 +385,14 @@ pub fn max_loss_at_cap(collateral: u64, leverage: u64) -> u64 {
     (collateral as u128 * move_loss_bps / BPS_DENOMINATOR as u128) as u64
 }
 
-/// The most the pot can owe beyond the collateral it already holds, over either
-/// direction of a MAX_MOVE_BPS price move.
-///
-/// If the price rises by the maximum, longs win up to `notional_long * move`.
-/// Shorts lose, but each short loses at most `max_loss_at_cap`. The gap is what
-/// the reserve must cover. The same is done for a fall. Because gains grow in a
-/// straight line and losses level off, the worst case is always at the maximum
-/// move, so checking that one point is enough.
-///
-/// Rounding can leave the pot short by at most one lamport per open position.
-pub fn required_reserve(
-    notional_long: u64,
-    notional_short: u64,
-    max_loss_long: u64,
-    max_loss_short: u64,
-) -> u64 {
-    let m = MAX_MOVE_BPS as u128;
-    let d = BPS_DENOMINATOR as u128;
-
-    let gain_if_up = notional_long as u128 * m / d;
-    let gain_if_down = notional_short as u128 * m / d;
-
-    let need = gain_if_up
-        .saturating_sub(max_loss_short as u128)
-        .max(gain_if_down.saturating_sub(max_loss_long as u128));
-    need.min(u64::MAX as u128) as u64
+/// What a closing trader receives before the closing fee. A loss comes out of collateral. A gain is
+/// paid from the payout pool and never more than the pool holds.
+pub fn settle(collateral: u64, total_pnl: i64, pool: u64) -> u64 {
+    if total_pnl >= 0 {
+        collateral.saturating_add((total_pnl as u64).min(pool))
+    } else {
+        collateral.saturating_sub(total_pnl.unsigned_abs().min(collateral))
+    }
 }
 
 /// Lamports in the pot that are not trader collateral and not rent.
@@ -806,27 +754,16 @@ mod tests {
     }
 
     #[test]
-    fn empty_book_needs_no_reserve() {
-        assert_eq!(required_reserve(0, 0, 0, 0), 0);
+    fn settle_pays_gains_only_from_the_pool() {
+        assert_eq!(settle(100, 40, 1_000), 140);
+        assert_eq!(settle(100, 40, 25), 125);
+        assert_eq!(settle(100, 40, 0), 100);
     }
 
     #[test]
-    fn one_sided_book_needs_reserve() {
-        // One long, 1 SOL at 1x, nobody else. Price +30% makes it owed 0.3 SOL.
-        assert_eq!(required_reserve(SOL, 0, max_loss_at_cap(SOL, 1), 0), SOL * 3 / 10);
-    }
-
-    #[test]
-    fn balanced_one_x_book_needs_no_reserve() {
-        let l = max_loss_at_cap(SOL, 1);
-        assert_eq!(required_reserve(SOL, SOL, l, l), 0);
-    }
-
-    #[test]
-    fn balanced_high_leverage_book_still_needs_reserve() {
-        // Losers can only lose their collateral, so 10x needs a cushion.
-        let l = max_loss_at_cap(SOL, 10);
-        assert!(required_reserve(10 * SOL, 10 * SOL, l, l) > 0);
+    fn settle_takes_losses_from_collateral() {
+        assert_eq!(settle(100, -30, 1_000), 70);
+        assert_eq!(settle(100, -500, 1_000), 0);
     }
 
     #[test]
@@ -859,65 +796,5 @@ mod tests {
         // Newest point sits just behind head, oldest sits at head.
         assert_eq!(h.points[4].price, 1000 + HISTORY_LEN as u64 + 4);
         assert_eq!(h.points[5].price, 1000 + 5);
-    }
-
-    /// Tiny deterministic random number generator so the test needs no crates.
-    struct Lcg(u64);
-    impl Lcg {
-        fn next(&mut self) -> u64 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            self.0 >> 33
-        }
-        fn below(&mut self, n: u64) -> u64 { self.next() % n }
-    }
-
-    struct Pos { dir: u8, col: u64, entry: u64, lev: u64 }
-
-    /// Property test. Open random positions under the solvency rule, move the
-    /// price by any amount, close everyone. The pot must never pay out more
-    /// than it holds.
-    #[test]
-    fn solvency_rule_means_the_pot_can_always_pay() {
-        let mut rng = Lcg(42);
-        for _round in 0..400 {
-            let seed = rng.below(5) * SOL / 2; // 0 to 2 SOL of reserve
-            let mut pot: u64 = seed;
-            let (mut oi_l, mut oi_s, mut n_l, mut n_s) = (0u64, 0u64, 0u64, 0u64);
-            let (mut ml_l, mut ml_s) = (0u64, 0u64);
-            let mut book: Vec<Pos> = vec![];
-            let entry = 1_000 + rng.below(9_000);
-
-            for _ in 0..(1 + rng.below(25)) {
-                let dir = rng.below(2) as u8;
-                let col = (1 + rng.below(40)) * SOL / 20;
-                let lev = 1 + rng.below(MAX_LEVERAGE as u64);
-                let before = required_reserve(n_l, n_s, ml_l, ml_s);
-                let (mut a, mut b, mut c, mut d) = (oi_l, oi_s, n_l, n_s);
-                let (mut e, mut f) = (ml_l, ml_s);
-                let ml = max_loss_at_cap(col, lev);
-                if dir == 0 { a += col; c += col * lev; e += ml; } else { b += col; d += col * lev; f += ml; }
-                let after = required_reserve(c, d, e, f);
-                let reserve = (pot + col).saturating_sub(a).saturating_sub(b);
-                if after <= reserve || after <= before {
-                    pot += col;
-                    oi_l = a; oi_s = b; n_l = c; n_s = d; ml_l = e; ml_s = f;
-                    book.push(Pos { dir, col, entry, lev });
-                }
-            }
-
-            // Any price, including moves far beyond the cap.
-            let exit = 1 + rng.below(entry * 3);
-            let mut paid: u64 = 0;
-            for p in &book {
-                let pnl = calc_pnl(p.dir, exit, p.entry, p.col, p.lev);
-                let raw = if pnl >= 0 { p.col + pnl as u64 } else { p.col.saturating_sub(pnl.unsigned_abs().min(p.col)) };
-                paid += raw;
-            }
-            // Rounding can cost at most one lamport per position.
-            assert!(
-                paid <= pot + book.len() as u64,
-                "pot {} could not pay {} (exit {} entry {})", pot, paid, exit, entry
-            );
-        }
     }
 }

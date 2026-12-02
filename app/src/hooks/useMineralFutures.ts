@@ -10,7 +10,7 @@ import {
   getVaultPDA,
   type CommodityName,
 } from "@/constants/mineralFutures";
-import { freeReserve, requiredReserve } from "@/lib/futuresMath";
+import { freeReserve } from "@/lib/futuresMath";
 
 const connection = new Connection(RPC_URL, "confirmed");
 
@@ -37,7 +37,6 @@ export interface MarketData {
   maxLossShort: number;
   vaultLamports: number;
   freeReserve: number;
-  requiredReserve: number;
 }
 
 export interface PositionData {
@@ -77,7 +76,6 @@ function parseMarket(commodity: CommodityName, address: string, data: Uint8Array
   return {
     ...m,
     freeReserve: freeReserve(vaultLamports, m.oiLong, m.oiShort),
-    requiredReserve: requiredReserve(m.notionalLong, m.notionalShort, m.maxLossLong, m.maxLossShort),
   };
 }
 

@@ -29,7 +29,7 @@ Prices are whole US dollars per tonne.
 
 ## How it works
 
-**Risk engine.** Each market has one shared reserve. The program only accepts a trade the reserve can pay for, and it checks the worst case for both sides on-chain before every open. A trade that reduces the reserve's exposure is always accepted. The admin can withdraw only the part of the reserve that is not backing open positions.
+**Peer-to-peer pot.** Each market is one shared pot. Trades open instantly at the oracle price, with no liquidity provider and no order book. Losing positions fund the payout pool that pays winning ones, and anyone can top the pot up. The admin can withdraw only the payout pool, never trader collateral.
 
 **Liquidations.** A position that has lost 90% of its collateral can be liquidated by anyone. The liquidator earns 2% of the collateral. `scripts/liquidator.mjs` does this automatically.
 
@@ -37,7 +37,7 @@ Prices are whole US dollars per tonne.
 
 **Funding.** Every 8 hours, funding moves between the long and short side to keep the book balanced.
 
-**Risk dashboard.** The trade page shows reserve, free capacity, open interest on each side and each position's liquidation price.
+**Risk dashboard.** The trade page shows the pot, the payout pool, open interest on each side and each position's liquidation price.
 
 ## Run it
 
@@ -55,6 +55,5 @@ KEYPAIR=wallet.json node trader-agent.mjs ANTIMONY
 
 | Test | Command |
 |---|---|
-| Program math, including a property test that the reserve can always pay | `cargo test` |
-| Keeper and bot decisions | `node --test scripts/bots.test.mjs scripts/keeper.test.mjs` |
-| Full lifecycle on a local validator | `node scripts/e2e-local.mjs` |
+| Program math and payout rules | `cargo test` |
+| Keeper and bot decisions | `node --test scripts/bots.test.mjs` |

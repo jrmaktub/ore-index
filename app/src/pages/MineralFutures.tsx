@@ -19,7 +19,7 @@ import {
   MARKET_PDAS,
   type CommodityName,
 } from "@/constants/mineralFutures";
-import { calcPnl, wouldAcceptTrade } from "@/lib/futuresMath";
+import { calcPnl } from "@/lib/futuresMath";
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
 const FEE_RATE = 0.0005;
@@ -59,13 +59,6 @@ export default function MineralFutures() {
 
   const market = markets[selected] ?? null;
   const collateralLamports = Math.round((parseFloat(amount) || 0) * LAMPORTS_PER_SOL);
-
-  // Same rule the program applies. Warn before the user pays a network fee for a rejected trade.
-  const check = useMemo(() => {
-    if (!market || collateralLamports < 10_000_000) return null;
-    const net = collateralLamports - Math.floor(collateralLamports * FEE_RATE);
-    return wouldAcceptTrade(market, direction, net, leverage);
-  }, [market, collateralLamports, direction, leverage]);
 
   const place = async () => {
     if (!provider || !publicKey || !market) return toast.error("Connect your wallet first");
@@ -181,8 +174,8 @@ export default function MineralFutures() {
                   </div>
                   <Row label="OI Long" value={`${sol(market.oiLong)} SOL`} valueStyle={{ color: GREEN }} />
                   <Row label="OI Short" value={`${sol(market.oiShort)} SOL`} valueStyle={{ color: RED }} />
-                  <Row label="Reserve" value={`${sol(market.vaultLamports)} SOL`} />
-                  <Row label="Free capacity" value={`${sol(market.freeReserve)} SOL`} />
+                  <Row label="Pot" value={`${sol(market.vaultLamports)} SOL`} />
+                  <Row label="Payout pool" value={`${sol(market.freeReserve)} SOL`} />
                   <Row
                     label="Last Updated"
                     value={new Date(market.lastPriceUpdate * 1000).toLocaleTimeString()}
@@ -254,17 +247,11 @@ export default function MineralFutures() {
                   </div>
                 )}
 
-                {check && !check.ok && (
-                  <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-foreground">
-                    The market cannot back this trade right now. It would need {sol(check.needAfter)} SOL of reserve and has{" "}
-                    {sol(check.reserve)} SOL free. Take the other side, trade smaller, or use less leverage.
-                  </div>
-                )}
 
                 {connected ? (
                   <Button
                     onClick={place}
-                    disabled={placing || !amount || !market || (check ? !check.ok : false)}
+                    disabled={placing || !amount || !market}
                     className="w-full h-12 font-bold text-base text-white"
                     style={{ background: direction === 0 ? "hsl(145,80%,40%)" : "hsl(0,80%,50%)" }}
                   >

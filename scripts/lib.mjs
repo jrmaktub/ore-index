@@ -11,7 +11,7 @@ export const PROGRAM_ID = new PublicKey(process.env.PROGRAM_ID ?? "38z5oKzgMvp8r
 export const RPC_URL = process.env.SOLANA_RPC || "https://api.devnet.solana.com";
 export const connection = new Connection(RPC_URL, "confirmed");
 
-export const COMMODITIES = ["ANTIMONY", "TUNGSTEN_APT", "NDPR_OXIDE", "GALLIUM", "GERMANIUM", "COPPER", "LITHIUM"];
+export const COMMODITIES = ["ANTIMONY", "TUNGSTEN_APT", "NDPR_OXIDE", "GALLIUM", "GERMANIUM"];
 
 export function loadKeypair(path) {
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path, "utf8"))));
