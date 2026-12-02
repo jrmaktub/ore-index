@@ -1,0 +1,13 @@
+{
+  "market": "ANTIMONY",
+  "sizeSol": 0.01,
+  "leverage": 2,
+  "takeProfitPct": 8,
+  "stopLossPct": 4,
+  "maxOpen": 1,
+  "cooldownSec": 300,
+  "pollSec": 60,
+  "entryThresholdPct": 3,
+  "dryRun": true,
+  "killFile": "./KILL"
+}

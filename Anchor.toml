@@ -1,0 +1,16 @@
+[toolchain]
+package_manager = "yarn"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+mineral_futures = "38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5"
+
+[programs.devnet]
+mineral_futures = "38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
