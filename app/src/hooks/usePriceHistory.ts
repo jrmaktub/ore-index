@@ -27,7 +27,7 @@ function parseHistory(data: Uint8Array): PricePoint[] {
   return out;
 }
 
-/** Real oracle prices recorded on-chain. Nothing is generated or simulated. */
+/** Oracle prices recorded on-chain. */
 export function usePriceHistory(commodity: CommodityName, refreshKey?: unknown) {
   const [points, setPoints] = useState<PricePoint[]>([]);
   const [loading, setLoading] = useState(true);
