@@ -1,0 +1,9 @@
+{
+  "schedule": "0 0 6 * * *",
+  "chainSelector": "16423721717087811551",
+  "receiverProgramId": "38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5",
+  "forwarderProgramId": "CXsKEJcs25TQEYU2e5jZ8QTPE3ffMLZhH6BWHrdcCCB5",
+  "forwarderState": "8QoomCQyPSkJ8WopJbX9B4HyvrFzziwvJdU8hZE6DCr9",
+  "pricesUrl": "https://raw.githubusercontent.com/jrmaktub/ore-index/main/prices.json",
+  "markets": ["ANTIMONY", "TUNGSTEN_APT", "NDPR_OXIDE"]
+}

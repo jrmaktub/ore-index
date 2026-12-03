@@ -153,3 +153,11 @@ export const ixCloseAt = (trader, commodity, positionKey) => {
     meta(trader, true, true), meta(SystemProgram.programId, false, false),
   ]);
 };
+
+const reportConfigPda = () => PublicKey.findProgramAddressSync([enc.encode("report_config")], PROGRAM_ID)[0];
+export const ixInitReportConfig = (admin, forwarderProgram) =>
+  ix("init_report_config", [forwarderProgram.toBuffer()], [
+    meta(reportConfigPda(), false, true), meta(admin, true, true), meta(SystemProgram.programId, false, false),
+  ]);
+export const ixSetForwarder = (admin, forwarderProgram) =>
+  ix("set_forwarder", [forwarderProgram.toBuffer()], [meta(reportConfigPda(), false, true), meta(admin, true, false)]);

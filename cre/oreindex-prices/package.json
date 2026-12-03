@@ -1,0 +1,15 @@
+{
+  "name": "oreindex-prices",
+  "private": true,
+  "type": "module",
+  "scripts": { "postinstall": "bun x cre-setup" },
+  "dependencies": {
+    "@chainlink/cre-sdk": "latest",
+    "@solana/addresses": "latest",
+    "@solana/codecs": "latest",
+    "@solana/codecs-strings": "latest",
+    "@solana/web3.js": "^1.98.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": { "typescript": "^5.6.0" }
+}

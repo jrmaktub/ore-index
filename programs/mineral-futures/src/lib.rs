@@ -76,16 +76,35 @@ pub mod mineral_futures {
     /// Only the oracle key can move the price. Each update is limited in size
     /// and is written to the on-chain price history.
     pub fn update_price(ctx: Context<UpdatePrice>, new_price: u64) -> Result<()> {
-        require!(new_price > 0, FuturesError::InvalidPrice);
-        let market = &mut ctx.accounts.market;
-        require!(
-            within_deviation(market.mark_price, new_price),
-            FuturesError::PriceJumpTooLarge
+        apply_price(&mut ctx.accounts.market, &mut ctx.accounts.history, new_price)
+    }
+
+    /// One-time setup for prices delivered by a Chainlink CRE workflow. The admin names the forwarder
+    /// program whose reports are accepted.
+    pub fn init_report_config(ctx: Context<InitReportConfig>, forwarder_program: Pubkey) -> Result<()> {
+        let c = &mut ctx.accounts.config;
+        c.admin = ctx.accounts.admin.key();
+        c.forwarder_program = forwarder_program;
+        Ok(())
+    }
+
+    pub fn set_forwarder(ctx: Context<SetForwarder>, forwarder_program: Pubkey) -> Result<()> {
+        ctx.accounts.config.forwarder_program = forwarder_program;
+        Ok(())
+    }
+
+    /// Receives a signed price report from the Chainlink forwarder. The forwarder checks the DON
+    /// signatures and then calls this instruction, signing with its program-derived authority.
+    pub fn on_report(ctx: Context<OnReport>, _metadata: Vec<u8>, report: Vec<u8>) -> Result<()> {
+        let (expected, _) = Pubkey::find_program_address(
+            &[b"forwarder", ctx.accounts.forwarder_state.key().as_ref(), crate::ID.as_ref()],
+            &ctx.accounts.config.forwarder_program,
         );
-        let now = Clock::get()?.unix_timestamp;
-        market.mark_price = new_price;
-        market.last_price_update = now;
-        push_history(&mut ctx.accounts.history, now, new_price);
+        require_keys_eq!(ctx.accounts.forwarder_authority.key(), expected, FuturesError::InvalidForwarder);
+
+        let parsed = PriceReport::try_from_slice(&report).map_err(|_| error!(FuturesError::BadReport))?;
+        apply_price(&mut ctx.accounts.market, &mut ctx.accounts.history, parsed.price)?;
+        emit!(ReportApplied { market: ctx.accounts.market.key(), report: parsed });
         Ok(())
     }
 
@@ -353,6 +372,16 @@ pub mod mineral_futures {
 // ─── Pure helpers (unit tested below) ───────────────────────────────────────
 
 /// Is `new` within MAX_UPDATE_DEVIATION_BPS of `old`?
+fn apply_price(market: &mut Market, history: &mut PriceHistory, new_price: u64) -> Result<()> {
+    require!(new_price > 0, FuturesError::InvalidPrice);
+    require!(within_deviation(market.mark_price, new_price), FuturesError::PriceJumpTooLarge);
+    let now = Clock::get()?.unix_timestamp;
+    market.mark_price = new_price;
+    market.last_price_update = now;
+    push_history(history, now, new_price);
+    Ok(())
+}
+
 pub fn within_deviation(old: u64, new: u64) -> bool {
     let (old, new) = (old as u128, new as u128);
     let diff = if new > old { new - old } else { old - new };
@@ -557,6 +586,61 @@ pub struct UpdatePrice<'info> {
     pub oracle: Signer<'info>,
 }
 
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy)]
+pub struct PriceReport {
+    pub price: u64,
+}
+
+#[event]
+pub struct ReportApplied {
+    pub market: Pubkey,
+    pub report: PriceReport,
+}
+
+#[account]
+pub struct ReportConfig {
+    pub admin: Pubkey,
+    pub forwarder_program: Pubkey,
+}
+
+impl ReportConfig {
+    pub const SIZE: usize = 8 + 32 + 32;
+}
+
+#[derive(Accounts)]
+pub struct InitReportConfig<'info> {
+    #[account(init, payer = admin, space = ReportConfig::SIZE, seeds = [b"report_config"], bump)]
+    pub config: Account<'info, ReportConfig>,
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct SetForwarder<'info> {
+    #[account(mut, seeds = [b"report_config"], bump, has_one = admin @ FuturesError::Unauthorized)]
+    pub config: Account<'info, ReportConfig>,
+    pub admin: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct OnReport<'info> {
+    /// CHECK: forwarder state, owned by the forwarder program. Used to derive the expected authority.
+    pub forwarder_state: UncheckedAccount<'info>,
+    /// Program-derived signer supplied by the forwarder when it calls this instruction.
+    pub forwarder_authority: Signer<'info>,
+    #[account(seeds = [b"report_config"], bump)]
+    pub config: Account<'info, ReportConfig>,
+    #[account(mut)]
+    pub market: Account<'info, Market>,
+    #[account(
+        mut,
+        seeds = [b"history", market.key().as_ref()], bump,
+        has_one = market @ FuturesError::InvalidMarket,
+    )]
+    pub history: Box<Account<'info, PriceHistory>>,
+}
+
 #[derive(Accounts)]
 pub struct SetOracle<'info> {
     #[account(mut, has_one = authority @ FuturesError::Unauthorized)]
@@ -715,6 +799,10 @@ pub enum FuturesError {
     PriceJumpTooLarge,
     #[msg("Market reserve too low for this trade")]
     ReserveTooLow,
+    #[msg("Report did not come through the configured forwarder")]
+    InvalidForwarder,
+    #[msg("Report could not be decoded")]
+    BadReport,
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
