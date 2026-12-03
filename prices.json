@@ -1,5 +1,38 @@
 {
-  "ANTIMONY": 17000,
-  "TUNGSTEN_APT": 243000,
-  "NDPR_OXIDE": 97000
+  "updated": "2026-12-03T21:28:09.063Z",
+  "ANTIMONY": 20162,
+  "TUNGSTEN_APT": 166636,
+  "NDPR_OXIDE": 122793,
+  "method": "OreIndex Customs Reference Price: 3-month volume-weighted unit value of EU imports from all non-EU countries, USD per tonne, moved at most 20% per update.",
+  "fx": {
+    "usdPerEur": 1.0827,
+    "source": "ECB"
+  },
+  "sources": {
+    "ANTIMONY": {
+      "reference": 20162,
+      "eurPerTonne": 18622,
+      "tonnes": 4132,
+      "months": "2026-07..2026-09",
+      "cn8": "81101000",
+      "product": "Unwrought antimony; antimony powders"
+    },
+    "TUNGSTEN_APT": {
+      "reference": 166636,
+      "eurPerTonne": 153908,
+      "tonnes": 254,
+      "months": "2026-07..2026-09",
+      "cn8": "28418000",
+      "product": "Tungstates (wolframates)"
+    },
+    "NDPR_OXIDE": {
+      "reference": 122793,
+      "eurPerTonne": 113413,
+      "tonnes": 77,
+      "months": "2026-07..2026-09",
+      "cn8": "28469050",
+      "product": "Compounds of praseodymium, neodymium or samarium"
+    }
+  },
+  "attribution": "Trade data: Eurostat Comext DS-045409 (CC BY 4.0). FX: European Central Bank."
 }

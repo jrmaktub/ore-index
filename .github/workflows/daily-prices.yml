@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   publish:
@@ -24,3 +24,11 @@ jobs:
         env:
           KEYPAIR_JSON: ${{ secrets.ORACLE_KEY }}
           SOLANA_RPC: ${{ secrets.SOLANA_RPC }}
+      # Publish the inputs behind every price (source months, tonnes, FX) so anyone can audit them.
+      - name: Commit prices.json
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prices.json
+          git diff --cached --quiet || { git commit -m "Prices $(date -u +%F)" && git pull --rebase && git push; }

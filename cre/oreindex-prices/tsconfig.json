@@ -6,7 +6,12 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowJs": true
   },
-  "include": ["main.ts", "contracts/**/*.ts"]
+  "include": [
+    "main.ts",
+    "contracts/**/*.ts",
+    "../../scripts/price-index.mjs"
+  ]
 }
