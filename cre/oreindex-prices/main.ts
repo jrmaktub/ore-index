@@ -35,9 +35,9 @@ const onCron = (runtime: Runtime<Config>) => {
       runtime,
       fetchPrices,
       ConsensusAggregationByFields<Prices>({
-        ANTIMONY: median<number>(),
-        TUNGSTEN_APT: median<number>(),
-        NDPR_OXIDE: median<number>(),
+        ANTIMONY: median,
+        TUNGSTEN_APT: median,
+        NDPR_OXIDE: median,
       })
     )(c)
     .result()

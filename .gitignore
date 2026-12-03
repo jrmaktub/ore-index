@@ -8,3 +8,6 @@ dist/
 *.keypair.json
 id.json
 .DS_Store
+
+# CRE build output
+cre/oreindex-prices/.cre_build_tmp.*
