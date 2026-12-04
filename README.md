@@ -21,22 +21,21 @@ Prices are whole US dollars per tonne.
 Every market tracks a daily spot price in US dollars per tonne from [Metals-API](https://metals-api.com), refreshed every 4 hours.
 
 1. **One request, every market.** A single call returns antimony, NdPr and tungsten. Metals-API converts to tonnes (`unit=Ton`); tungsten is read from its USD per troy ounce quote.
-2. **Delivery.** A Chainlink CRE workflow runs on every node: each node fetches the spot prices and the current on-chain prices, and the network agrees on the median before the signed report lands through the Chainlink forwarder. A GitHub Actions job runs the same code as a second path.
+2. **Delivery.** A Chainlink CRE workflow runs on every node: each node fetches the spot prices and the current on-chain prices, and the network agrees on the median before the signed report lands through the Chainlink forwarder. A GitHub Actions job runs the same code as a second path. `scripts/chainlink-run.sh` runs the workflow once with broadcast, and `scripts/chainlink-schedule.sh` repeats it every 4 hours.
 3. **Guard rails.** Each update moves a price at most 20% toward spot (the program rejects anything over 25%), and every input is published in [`prices.json`](prices.json).
-4. **Cross-check.** EU customs unit values from Eurostat (CN8 codes 8110 10 00, 2841 80 00, 2846 90 50, converted at the ECB rate) are published next to each spot price.
 
 The method lives in [`scripts/price-index.mjs`](scripts/price-index.mjs), shared by the CRE workflow and the job.
 
-Spot prices: Metals-API. Cross-check: Eurostat Comext, dataset DS-045409, licensed under CC BY 4.0, and the European Central Bank.
+Spot prices: Metals-API.
 
 ## What is in the repo
 
 | Part | What it does |
 |---|---|
 | `programs/mineral-futures` | The Solana program (Anchor): markets, perpetual positions with up to 10x leverage, funding, liquidation, oracle role, price history and reserve. |
-| `app` | The trading app (Vite, React): trade page, trading bot page, and live markets, reserves and price history read from the chain. |
+| `app` | The trading app (Vite, React): trade page, grid bot page, and live markets, reserves and price history read from the chain. |
 | `scripts/oracle-keeper.mjs` | Price keeper. Takes the median of several sources and rejects outliers before writing a price. |
-| `scripts/price-index.mjs` | The price feed: Metals-API spot quotes, plus the customs cross-check. |
+| `scripts/price-index.mjs` | The price feed: Metals-API spot quotes. |
 | `scripts/daily-update.mjs` | Fetches and publishes prices, run every 4 hours by GitHub Actions. |
 | `cre/oreindex-prices` | Chainlink CRE workflow: computes the same prices on every node and delivers a signed report on-chain. |
 | `scripts/liquidator.mjs` | Liquidation keeper. Finds positions past the threshold and liquidates them for a reward. |

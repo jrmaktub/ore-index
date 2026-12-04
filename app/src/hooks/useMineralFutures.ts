@@ -173,11 +173,10 @@ export function useMineralFutures(userPublicKey: string | null) {
   }
 
   const openPosition = useCallback(
-    async (provider: any, market: MarketData, direction: number, collateralLamports: number, leverage: number) => {
+    async (provider: any, market: MarketData, direction: number, collateralLamports: number, leverage: number, nonce: number = Math.floor(Date.now() / 1000)) => {
       if (!provider || !userPublicKey) throw new Error("Wallet not connected");
       const trader = new PublicKey(userPublicKey);
       const marketPda = new PublicKey(market.address);
-      const nonce = Math.floor(Date.now() / 1000);
 
       // [8 discriminator][u8 direction][i64 nonce][u64 collateral][u8 leverage]
       const data = new Uint8Array(8 + 1 + 8 + 8 + 1);
