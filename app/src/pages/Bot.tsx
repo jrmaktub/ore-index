@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot as BotIcon, ChevronDown, ChevronUp, Wallet } from "lucide-react";
 import { toast, Toaster } from "sonner";
-import { PublicKey } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import PriceChart from "@/components/PriceChart";
@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSolanaWallet } from "@/hooks/useSolanaWallet";
 import { useMineralFutures, type PositionData } from "@/hooks/useMineralFutures";
-import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, getPositionPDA, type CommodityName } from "@/constants/mineralFutures";
+import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, RPC_URL, getPositionPDA, type CommodityName } from "@/constants/mineralFutures";
 import { calcPnl } from "@/lib/futuresMath";
 import { decide, levels, profitPerGrid, type GridBot } from "@/lib/grid";
 
@@ -23,13 +23,28 @@ const RED = "hsl(0,80%,60%)";
 const MIN_PER_GRID = 0.01;
 
 const storeKey = (owner: string) => `oreindex-grid-bots:${owner}`;
+const walletKey = (owner: string) => `oreindex-bot-wallet:${owner}`;
+const loadWallet = (owner: string): Keypair | null => {
+  try { const raw = localStorage.getItem(walletKey(owner)); return raw ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw))) : null; } catch { return null; }
+};
+const connection = new Connection(RPC_URL, "confirmed");
+const FEE_BUFFER = 0.03; // SOL kept in the bot wallet for fees
 const load = (owner: string): GridBot[] => {
   try { return JSON.parse(localStorage.getItem(storeKey(owner)) ?? "[]"); } catch { return []; }
 };
 
 export default function Bot() {
   const { connected, publicKey, provider, connect, isPhantomInstalled } = useSolanaWallet();
-  const { markets, positions, solBalance, refresh, openPosition, closePosition } = useMineralFutures(publicKey);
+  // The bot trades from its own small wallet, so it never needs a wallet popup.
+  const [botKp, setBotKp] = useState<Keypair | null>(null);
+  const botKey = botKp ? botKp.publicKey.toBase58() : null;
+  const { markets, positions, solBalance: botBalance, refresh, openPosition, closePosition } = useMineralFutures(botKey);
+  const solBalance = botBalance;
+  const [userBalance, setUserBalance] = useState(0);
+  const botSigner = useMemo(
+    () => (botKp ? { signTransaction: async (tx: Transaction) => { tx.partialSign(botKp); return tx; } } : null),
+    [botKp]
+  );
 
   const [commodity, setCommodity] = useState<CommodityName>("ANTIMONY");
   const [lower, setLower] = useState("");
@@ -43,7 +58,9 @@ export default function Bot() {
   const market = markets[commodity] ?? null;
   const price = market?.markPrice ?? 0;
 
-  useEffect(() => { if (publicKey) setBots(load(publicKey)); }, [publicKey]);
+  useEffect(() => { if (publicKey) { setBots(load(publicKey)); setBotKp(loadWallet(publicKey)); } }, [publicKey]);
+  const refreshUser = async () => { if (publicKey) setUserBalance((await connection.getBalance(new PublicKey(publicKey))) / SOL); };
+  useEffect(() => { refreshUser(); }, [publicKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const botsRef = useRef(bots);
   const save = (next: GridBot[]) => {
     botsRef.current = next;
@@ -65,7 +82,7 @@ export default function Bot() {
     !rangeOk ? "Upper price must be above lower price" :
     !(inv > 0) ? "Enter an investment" :
     perGridSol < MIN_PER_GRID ? `Each grid needs at least ${MIN_PER_GRID} SOL` :
-    inv > solBalance ? "Not enough SOL" : null;
+    inv + FEE_BUFFER > userBalance + botBalance ? "Not enough SOL" : null;
 
   const live = useRef({ markets, positions, solBalance });
   live.current = { markets, positions, solBalance };
@@ -75,17 +92,17 @@ export default function Bot() {
 
   async function openGrid(bot: GridBot, i: number) {
     const m = live.current.markets[bot.commodity as CommodityName];
-    if (!m || !provider || !publicKey) return;
+    if (!m || !botSigner || !botKey) return;
     const nonce = Math.floor(Date.now() / 1000) + i;
-    await openPosition(provider, m, 0, bot.perGrid, 1, nonce);
-    bot.grids[i].posKey = getPositionPDA(new PublicKey(publicKey), new PublicKey(m.address), nonce).toBase58();
+    await openPosition(botSigner, m, 0, bot.perGrid, 1, nonce);
+    bot.grids[i].posKey = getPositionPDA(new PublicKey(botKey), new PublicKey(m.address), nonce).toBase58();
   }
 
   async function closeGrid(bot: GridBot, i: number, pos: PositionData) {
     const m = live.current.markets[bot.commodity as CommodityName];
-    if (!provider || !m) return;
+    if (!botSigner || !m) return;
     const pnl = calcPnl(pos.direction, m.markPrice, pos.entryPrice, pos.collateral, pos.leverage);
-    await closePosition(provider, pos);
+    await closePosition(botSigner, pos);
     bot.grids[i].realized += pnl;
     bot.grids[i].trades += 1;
     bot.grids[i].posKey = undefined;
@@ -93,7 +110,7 @@ export default function Bot() {
 
   // Every 15 seconds: apply the grid rules to each bot.
   useEffect(() => {
-    if (!provider || !publicKey) return;
+    if (!botSigner || !botKey) return;
     const tick = async () => {
       if (busy.current) return;
       busy.current = true;
@@ -120,24 +137,54 @@ export default function Bot() {
     tick();
     const id = setInterval(tick, 15_000);
     return () => clearInterval(id);
-  }, [provider, publicKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [botSigner, botKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function transfer(from: "user" | "bot", kp: Keypair, lamports: number) {
+    const user = new PublicKey(publicKey!);
+    const payer = from === "user" ? user : kp.publicKey;
+    const tx = new Transaction().add(SystemProgram.transfer({
+      fromPubkey: payer, toPubkey: from === "user" ? kp.publicKey : user, lamports,
+    }));
+    tx.feePayer = payer;
+    tx.recentBlockhash = (await connection.getLatestBlockhash("confirmed")).blockhash;
+    if (from === "bot") tx.partialSign(kp);
+    const signed: Transaction = from === "user" ? (await provider.signTransaction(tx)) as Transaction : tx;
+    const sig = await connection.sendRawTransaction(signed.serialize());
+    await connection.confirmTransaction(sig, "confirmed");
+    await Promise.all([refresh(), refreshUser()]);
+  }
 
   async function create() {
     if (problem || !market) return toast.error(problem ?? "Market not loaded");
     setWorking(true);
-    const bot: GridBot = {
-      id: String(Date.now()), commodity, lower: lo, upper: hi, count,
-      perGrid: Math.round((inv / count) * SOL), createdAt: Date.now(), started: false,
-      grids: Array.from({ length: count }, () => ({ realized: 0, trades: 0 })),
-    };
-    save([bot, ...botsRef.current]);
-    setInvest("");
-    toast.success("Bot created. Approve each trade in your wallet.");
-    setWorking(false);
+    try {
+      // First bot: make the bot wallet. Then top it up from your wallet (the only popup).
+      let kp = botKp;
+      if (!kp) {
+        kp = Keypair.generate();
+        localStorage.setItem(walletKey(publicKey!), JSON.stringify(Array.from(kp.secretKey)));
+        setBotKp(kp);
+      }
+      const have = (await connection.getBalance(kp.publicKey)) / SOL;
+      const need = inv + FEE_BUFFER - have;
+      if (need > 0) await transfer("user", kp, Math.ceil(need * SOL));
+      const bot: GridBot = {
+        id: String(Date.now()), commodity, lower: lo, upper: hi, count,
+        perGrid: Math.round((inv / count) * SOL), createdAt: Date.now(), started: false,
+        grids: Array.from({ length: count }, () => ({ realized: 0, trades: 0 })),
+      };
+      save([bot, ...botsRef.current]);
+      setInvest("");
+      toast.success("Bot running.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message.slice(0, 120) : "Could not create bot");
+    } finally {
+      setWorking(false);
+    }
   }
 
   async function end(bot: GridBot) {
-    if (!provider) return;
+    if (!botSigner || !botKp) return;
     busy.current = true;
     setWorking(true);
     try {
@@ -146,7 +193,12 @@ export default function Bot() {
         if (pos) await closeGrid(bot, i, pos);
       }
       save(botsRef.current.filter((b) => b.id !== bot.id));
-      toast.success("Bot ended. All positions closed.");
+      // With no bots left, send the SOL back to your wallet.
+      if (botsRef.current.length === 0) {
+        const lamports = await connection.getBalance(botKp.publicKey);
+        if (lamports > 10_000) await transfer("bot", botKp, lamports - 5_000);
+      }
+      toast.success("Bot ended. Positions closed, SOL returned.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message.slice(0, 120) : "Could not close");
       save([...botsRef.current]);
@@ -233,11 +285,11 @@ export default function Bot() {
                 <div className="flex gap-2 mt-2">
                   {[25, 50, 75, 100].map((p) => (
                     <button key={p} className="flex-1 text-xs rounded border border-border/50 py-1 text-muted-foreground hover:text-foreground"
-                      onClick={() => setInvest(String(Math.floor(Math.max(0, solBalance - 0.02) * p) / 100))}>{p}%</button>
+                      onClick={() => setInvest(String(Math.floor(Math.max(0, userBalance + botBalance - FEE_BUFFER - 0.01) * p) / 100))}>{p}%</button>
                   ))}
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                  <span>Available</span><span>{solBalance.toFixed(3)} SOL</span>
+                  <span>Available</span><span>{userBalance.toFixed(3)} SOL</span>
                 </div>
                 {inv > 0 && <div className="text-xs text-muted-foreground mt-1">{(perGridSol).toFixed(3)} SOL per grid</div>}
               </div>
@@ -250,7 +302,22 @@ export default function Bot() {
         </div>
 
         <Card className="border-border/50 bg-[hsl(240,10%,8%)] mt-4">
-          <CardHeader className="pb-2"><CardTitle className="text-base">Running bots {bots.length ? `(${bots.length})` : ""}</CardTitle></CardHeader>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-base">Running bots {bots.length ? `(${bots.length})` : ""}</CardTitle>
+              {botKp && (
+                <div className="text-xs text-muted-foreground flex items-center gap-3">
+                  <span>Bot wallet {botKey!.slice(0, 4)}...{botKey!.slice(-4)} · {botBalance.toFixed(3)} SOL</span>
+                  <button className="text-primary" onClick={() => { navigator.clipboard.writeText(JSON.stringify(Array.from(botKp.secretKey))); toast.success("Bot wallet key copied"); }}>Copy key</button>
+                  {bots.length === 0 && botBalance > 0.001 && (
+                    <button className="text-primary" disabled={working} onClick={async () => {
+                      try { await transfer("bot", botKp, Math.floor(botBalance * SOL) - 5_000); toast.success("SOL returned"); } catch (e) { toast.error(e instanceof Error ? e.message.slice(0, 100) : "Failed"); }
+                    }}>Withdraw</button>
+                  )}
+                </div>
+              )}
+            </div>
+          </CardHeader>
           <CardContent>
             {bots.length === 0 ? (
               <div className="text-sm text-muted-foreground py-6 text-center">No bots yet.</div>
