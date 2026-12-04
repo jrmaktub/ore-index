@@ -1,2 +1,2 @@
 export const BRAND = "OreIndex";
-export const TAGLINE = "The price layer for critical minerals";
+export const TAGLINE = "The first exchange for antimony and rare earths";

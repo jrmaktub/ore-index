@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { monthlyTotals, computeIndex, stepToward, parseEcb } from "./price-index.mjs";
+import { monthlyTotals, computeIndex, stepToward, parseEcb, parseMetals } from "./price-index.mjs";
 
 // Minimal Eurostat JSON-stat: one product, partners CN + an aggregate, three months, two indicators.
 function sample(rows) {
@@ -58,4 +58,11 @@ test("FX parses from the ECB and its mirror, and rejects nonsense", () => {
   assert.equal(parseEcb({ rates: { USD: 1.08 } }), 1.08);
   assert.equal(parseEcb({ dataSets: [{ series: { "0:0:0:0:0": { observations: { 0: [1.09] } } } }] }), 1.09);
   assert.throws(() => parseEcb({ rates: { USD: 108 } }));
+});
+
+test("Metals-API quotes become USD per tonne", () => {
+  const r = parseMetals({ success: true, rates: { ANTIMONY: 1 / 13754, NDPR: 1 / 98204, USDTUNGSTEN: 4.53 } });
+  assert.deepEqual(r, { ANTIMONY: 13754, NDPR_OXIDE: 98204, TUNGSTEN_APT: 145643 });
+  assert.throws(() => parseMetals({ success: false, error: { info: "quota" } }), /quota/);
+  assert.throws(() => parseMetals({ success: true, rates: { ANTIMONY: 1, NDPR: 1 / 98204, USDTUNGSTEN: 4.53 } }), /implausible/);
 });

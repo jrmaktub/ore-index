@@ -5,8 +5,8 @@ import {
 import { getBase58Decoder } from "@solana/codecs-strings"
 import { PublicKey } from "@solana/web3.js"
 import { MineralFutures } from "./contracts/solana/ts/generated/MineralFutures"
-// The same price method the daily job uses: Eurostat customs unit values, converted at the ECB rate.
-import { ECB_URL, ECB_MIRROR_URL, eurostatUrl, parseEcb, computeIndex, stepToward } from "../../scripts/price-index.mjs"
+// The same spot-price feed the daily job uses: Metals-API quotes in USD per tonne.
+import { metalsUrl, parseMetals, stepToward } from "../../scripts/price-index.mjs"
 
 type Config = {
   schedule: string
@@ -75,29 +75,25 @@ const readMarkPrices = (requester: HTTPSendRequester, config: Config): number[] 
   })
 }
 
-// Every node independently fetches the customs data, the FX rate and the current on-chain prices,
-// computes the reference price and the next step toward it. The DON takes the median per market.
-const fetchPrices = (requester: HTTPSendRequester, config: Config): Prices => {
+// Every node independently fetches the spot prices and the current on-chain prices and computes the
+// next step toward spot. The DON takes the median per market.
+const fetchPrices = (requester: HTTPSendRequester, config: Config & { metalsKey: string }): Prices => {
   const step = <T>(label: string, f: () => T): T => {
     try { return f() } catch (e) { throw new Error(`${label}: ${e instanceof Error ? e.message : String(e)}`) }
   }
-  let fx: number
-  try { fx = step("ecb", () => parseEcb(getJson(requester, ECB_URL))) }
-  catch { fx = step("ecb mirror", () => parseEcb(getJson(requester, ECB_MIRROR_URL))) }
-  const raw = step("eurostat fetch", () => getJson(requester, eurostatUrl()))
-  const index = step("index", () => computeIndex(raw, fx)) as Record<string, { usdPerTonne: number } | undefined>
+  const spot = step("metals-api", () => parseMetals(getJson(requester, metalsUrl(config.metalsKey)))) as Record<string, number>
   const current = step("rpc", () => readMarkPrices(requester, config))
   const out: Record<string, number> = {}
   config.markets.forEach((name, i) => {
-    const ref = index[name]
-    if (!ref) throw new Error(`no reference data for ${name}`)
-    out[name] = stepToward(current[i], ref.usdPerTonne)
+    if (!spot[name]) throw new Error(`no spot price for ${name}`)
+    out[name] = stepToward(current[i], spot[name])
   })
   return out as Prices
 }
 
 const onCron = (runtime: Runtime<Config>) => {
   const c = runtime.config
+  const metalsKey = runtime.getSecret({ id: "METALS_API_KEY" }).result().value
   const prices = new HTTPClient()
     .sendRequest(
       runtime,
@@ -107,7 +103,7 @@ const onCron = (runtime: Runtime<Config>) => {
         TUNGSTEN_APT: median,
         NDPR_OXIDE: median,
       })
-    )(c)
+    )({ ...c, metalsKey })
     .result()
 
   const receiver = new PublicKey(c.receiverProgramId)

@@ -18,32 +18,26 @@ Prices are whole US dollars per tonne.
 
 ## Price feed
 
-Every market tracks the **OreIndex Customs Reference Price**, computed automatically from official trade statistics:
+Every market tracks a daily spot price in US dollars per tonne from [Metals-API](https://metals-api.com), refreshed every 4 hours.
 
-1. **Trade data.** Eurostat publishes the value and net mass of every EU import, by product (CN8 code) and origin country. For each market, OreIndex takes the latest 3 months and divides total value by total tonnes, summed over all non-EU origin countries. Heavier months weigh more, so a small one-off shipment cannot move the price.
-2. **Currency.** Euros are converted to US dollars at the European Central Bank reference rate.
-3. **Delivery.** A Chainlink CRE workflow runs this on every node: each node fetches the trade data, the FX rate and the current on-chain price, and the network agrees on the median before the signed report lands through the Chainlink forwarder. A GitHub Actions job runs the same code daily as a second path.
-4. **Guard rails.** Each update moves a price at most 20% toward its reference (the program itself rejects anything over 25%), and every input is published in [`prices.json`](prices.json).
+1. **One request, every market.** A single call returns antimony, NdPr and tungsten. Metals-API converts to tonnes (`unit=Ton`); tungsten is read from its USD per troy ounce quote.
+2. **Delivery.** A Chainlink CRE workflow runs on every node: each node fetches the spot prices and the current on-chain prices, and the network agrees on the median before the signed report lands through the Chainlink forwarder. A GitHub Actions job runs the same code as a second path.
+3. **Guard rails.** Each update moves a price at most 20% toward spot (the program rejects anything over 25%), and every input is published in [`prices.json`](prices.json).
+4. **Cross-check.** EU customs unit values from Eurostat (CN8 codes 8110 10 00, 2841 80 00, 2846 90 50, converted at the ECB rate) are published next to each spot price.
 
-| Market | CN8 code | Product |
-|---|---|---|
-| Antimony | 8110 10 00 | Unwrought antimony; antimony powders |
-| Tungsten (APT) | 2841 80 00 | Tungstates (wolframates) |
-| NdPr oxide | 2846 90 50 | Compounds of praseodymium, neodymium or samarium |
+The method lives in [`scripts/price-index.mjs`](scripts/price-index.mjs), shared by the CRE workflow and the job.
 
-The method lives in [`scripts/price-index.mjs`](scripts/price-index.mjs), shared by the CRE workflow and the daily job.
-
-Trade data: Eurostat Comext, dataset DS-045409, licensed under CC BY 4.0. FX: European Central Bank.
+Spot prices: Metals-API. Cross-check: Eurostat Comext, dataset DS-045409, licensed under CC BY 4.0, and the European Central Bank.
 
 ## What is in the repo
 
 | Part | What it does |
 |---|---|
 | `programs/mineral-futures` | The Solana program (Anchor): markets, perpetual positions with up to 10x leverage, funding, liquidation, oracle role, price history and reserve. |
-| `app` | The trading app (Vite, React). Reads markets, reserves and price history straight from the chain. |
+| `app` | The trading app (Vite, React): trade page, trading bot page, and live markets, reserves and price history read from the chain. |
 | `scripts/oracle-keeper.mjs` | Price keeper. Takes the median of several sources and rejects outliers before writing a price. |
-| `scripts/price-index.mjs` | The price method: customs unit values from Eurostat, converted at the ECB rate. |
-| `scripts/daily-update.mjs` | Computes and publishes the day's prices, run on a schedule by GitHub Actions. |
+| `scripts/price-index.mjs` | The price feed: Metals-API spot quotes, plus the customs cross-check. |
+| `scripts/daily-update.mjs` | Fetches and publishes prices, run every 4 hours by GitHub Actions. |
 | `cre/oreindex-prices` | Chainlink CRE workflow: computes the same prices on every node and delivers a signed report on-chain. |
 | `scripts/liquidator.mjs` | Liquidation keeper. Finds positions past the threshold and liquidates them for a reward. |
 | `scripts/trader-agent.mjs` | Example trading agent that reads the on-chain price history and trades a simple rule. |

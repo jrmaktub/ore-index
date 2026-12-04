@@ -20,10 +20,10 @@ export default function Landing() {
       <main className="flex-1 pt-36 pb-16 px-6">
         <div className="max-w-3xl mx-auto text-center">
           <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight">
-            Futures for <span className="text-primary">critical minerals</span>
+            The first exchange for <span className="text-primary">antimony and rare earths</span>
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
-            Trade antimony, tungsten and rare earths on Solana. Metals with no exchange, priced on-chain.
+            Perpetual futures on Solana for the metals nobody lists: antimony, tungsten and NdPr. Daily prices, live on-chain.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
             <Button asChild size="lg" className="h-12 px-8 text-base">
@@ -78,7 +78,7 @@ export default function Landing() {
             {[
               ["Margin and risk engine", "Up to 10x leverage. A trade is only accepted if the reserve can pay it, and the check runs on-chain."],
               ["Liquidations and keepers", "Open-source liquidator and price keeper bots run against the program. Anyone can run one and earn the liquidation reward."],
-              ["Oracle and price feed", "A dedicated oracle key writes each price on-chain with a 64-point history. The chart reads it directly."],
+              ["Oracle and price feed", "Metals-API spot prices, delivered on-chain every 4 hours by a Chainlink CRE workflow, with a 64-point history. The chart reads it directly."],
               ["Agent-ready", "Every market is plain on-chain state with a small TypeScript SDK, so trading agents can read it and trade it."],
             ].map(([t, d]) => (
               <div key={t} className="rounded-xl border border-border/50 p-5">

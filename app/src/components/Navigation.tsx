@@ -5,6 +5,7 @@ import { BRAND } from "@/brand";
 const links = [
   { to: "/", label: "Home" },
   { to: "/trade", label: "Trade" },
+  { to: "/bot", label: "Bot" },
 ];
 
 const Navigation = () => {
