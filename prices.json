@@ -1,38 +1,32 @@
 {
-  "updated": "2026-12-04T06:43:00.080Z",
-  "ANTIMONY": 20162,
-  "TUNGSTEN_APT": 166636,
-  "NDPR_OXIDE": 122793,
-  "method": "OreIndex Customs Reference Price: 3-month volume-weighted unit value of EU imports from all non-EU countries, USD per tonne, moved at most 20% per update.",
+  "updated": "2026-12-04T18:56:47.923Z",
+  "ANTIMONY": 13754,
+  "TUNGSTEN_APT": 145638,
+  "NDPR_OXIDE": 98204,
+  "method": "Daily spot quotes from Metals-API in USD per tonne, delivered by a Chainlink CRE workflow and a second job, moved at most 20% per update. EU customs unit values are published alongside as a cross-check.",
   "fx": {
-    "usdPerEur": 1.0827,
+    "usdPerEur": 1.0801,
     "source": "ECB"
   },
   "sources": {
     "ANTIMONY": {
-      "reference": 20162,
-      "eurPerTonne": 18622,
-      "tonnes": 4132,
-      "months": "2026-07..2026-09",
-      "cn8": "81101000",
-      "product": "Unwrought antimony; antimony powders"
+      "spot": 13754,
+      "customsReference": 20113,
+      "customsMonths": "2026-07..2026-09",
+      "cn8": "81101000"
     },
     "TUNGSTEN_APT": {
-      "reference": 166636,
-      "eurPerTonne": 153908,
-      "tonnes": 254,
-      "months": "2026-07..2026-09",
-      "cn8": "28418000",
-      "product": "Tungstates (wolframates)"
+      "spot": 145638,
+      "customsReference": 166236,
+      "customsMonths": "2026-07..2026-09",
+      "cn8": "28418000"
     },
     "NDPR_OXIDE": {
-      "reference": 122793,
-      "eurPerTonne": 113413,
-      "tonnes": 77,
-      "months": "2026-07..2026-09",
-      "cn8": "28469050",
-      "product": "Compounds of praseodymium, neodymium or samarium"
+      "spot": 98204,
+      "customsReference": 122498,
+      "customsMonths": "2026-07..2026-09",
+      "cn8": "28469050"
     }
   },
-  "attribution": "Trade data: Eurostat Comext DS-045409 (CC BY 4.0). FX: European Central Bank."
+  "attribution": "Spot prices: Metals-API. Cross-check: Eurostat Comext DS-045409 (CC BY 4.0), FX European Central Bank."
 }
