@@ -1,32 +1,19 @@
 {
-  "updated": "2026-12-04T18:56:47.923Z",
+  "updated": "2026-12-05T02:29:10.524Z",
   "ANTIMONY": 13754,
-  "TUNGSTEN_APT": 145638,
   "NDPR_OXIDE": 98204,
-  "method": "Daily spot quotes from Metals-API in USD per tonne, delivered by a Chainlink CRE workflow and a second job, moved at most 20% per update. EU customs unit values are published alongside as a cross-check.",
-  "fx": {
-    "usdPerEur": 1.0801,
-    "source": "ECB"
-  },
+  "TUNGSTEN_APT": 145413,
+  "method": "Spot quotes from Metals-API in USD per tonne, delivered by a Chainlink CRE workflow and a second job every 4 hours, moved at most 20% per update.",
   "sources": {
     "ANTIMONY": {
-      "spot": 13754,
-      "customsReference": 20113,
-      "customsMonths": "2026-07..2026-09",
-      "cn8": "81101000"
-    },
-    "TUNGSTEN_APT": {
-      "spot": 145638,
-      "customsReference": 166236,
-      "customsMonths": "2026-07..2026-09",
-      "cn8": "28418000"
+      "spot": 13754
     },
     "NDPR_OXIDE": {
-      "spot": 98204,
-      "customsReference": 122498,
-      "customsMonths": "2026-07..2026-09",
-      "cn8": "28469050"
+      "spot": 98204
+    },
+    "TUNGSTEN_APT": {
+      "spot": 145413
     }
   },
-  "attribution": "Spot prices: Metals-API. Cross-check: Eurostat Comext DS-045409 (CC BY 4.0), FX European Central Bank."
+  "attribution": "Spot prices: Metals-API."
 }
