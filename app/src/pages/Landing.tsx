@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Hexagon } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -8,10 +8,15 @@ import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, MINERAL_FUTURES_PROGRAM_I
 
 const EXPLORER = `https://explorer.solana.com/address/${MINERAL_FUTURES_PROGRAM_ID.toBase58()}?cluster=devnet`;
 const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
+const ago = (ts: number) => {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
+};
 
 export default function Landing() {
   const { markets } = useMineralFutures(null);
   const live = COMMODITIES.filter((c) => markets[c]);
+  const updated = Math.max(0, ...live.map((c) => markets[c]!.lastPriceUpdate));
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -19,11 +24,19 @@ export default function Landing() {
 
       <main className="flex-1 pt-36 pb-16 px-6">
         <div className="max-w-3xl mx-auto text-center">
+          <a
+            href="https://chain.link/cre"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-secondary/40 px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
+          >
+            <Hexagon className="w-4 h-4 text-primary" /> Prices delivered by Chainlink CRE · Built on Solana
+          </a>
           <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight">
             The first exchange for <span className="text-primary">antimony and rare earths</span>
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
-            Perpetual futures on Solana for the metals nobody lists: antimony, tungsten and NdPr. Daily prices, live on-chain.
+            Go long or short on the metals behind defence, chips and clean energy, with SOL, up to 10x. Every price is public and on-chain.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
             <Button asChild size="lg" className="h-12 px-8 text-base">
@@ -40,7 +53,16 @@ export default function Landing() {
         </div>
 
         {live.length > 0 && (
-          <div className="max-w-5xl mx-auto mt-20 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="max-w-5xl mx-auto mt-20 flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
+            Live on-chain prices · updated {ago(updated)}
+          </div>
+        )}
+        {live.length > 0 && (
+          <div className="max-w-5xl mx-auto mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {live.map((c) => (
               <Link
                 key={c}
@@ -58,18 +80,21 @@ export default function Landing() {
           </div>
         )}
 
-        <div className="max-w-5xl mx-auto mt-16 grid sm:grid-cols-3 gap-3">
-          {[
-            ["1", "Priced on-chain", "Every market has a public price and history on Solana."],
-            ["2", "Go long or short", "Trade with SOL, up to 10x, settled in SOL."],
-            ["3", "Paid from a shared reserve", "Winners are paid from an on-chain reserve anyone can inspect."],
-          ].map(([n, t, d]) => (
-            <div key={n} className="rounded-xl border border-border/50 p-5 text-left">
-              <div className="text-primary font-mono text-sm">{n}</div>
-              <div className="mt-1 font-semibold">{t}</div>
-              <div className="mt-1 text-sm text-muted-foreground">{d}</div>
-            </div>
-          ))}
+        <div className="max-w-5xl mx-auto mt-16 text-left">
+          <h2 className="text-2xl font-bold text-center">How it works</h2>
+          <div className="mt-6 grid sm:grid-cols-3 gap-3">
+            {[
+              ["1", "A real price, on-chain", "Metals-API spot prices are fetched by a Chainlink CRE workflow, agreed on by the network and written to Solana every 4 hours."],
+              ["2", "Trade or automate", "Open a long or short with SOL, or let the grid bot buy dips and sell rises inside a range you set."],
+              ["3", "Paid from an open pot", "Winners are paid from an on-chain pot that anyone can inspect. Your collateral is never lent out."],
+            ].map(([n, t, d]) => (
+              <div key={n} className="rounded-xl border border-border/50 p-5 text-left">
+                <div className="text-primary font-mono text-sm">{n}</div>
+                <div className="mt-1 font-semibold">{t}</div>
+                <div className="mt-1 text-sm text-muted-foreground">{d}</div>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="max-w-5xl mx-auto mt-16 text-left">
@@ -78,7 +103,7 @@ export default function Landing() {
             {[
               ["Margin and risk engine", "Up to 10x leverage. A trade is only accepted if the reserve can pay it, and the check runs on-chain."],
               ["Liquidations and keepers", "Open-source liquidator and price keeper bots run against the program. Anyone can run one and earn the liquidation reward."],
-              ["Oracle and price feed", "Metals-API spot prices, delivered on-chain every 4 hours by a Chainlink CRE workflow, with a 64-point history. The chart reads it directly."],
+              ["Oracle and price feed", "Spot prices from Metals-API, signed by the Chainlink network and written on-chain with a 64-point history the chart reads directly."],
               ["Agent-ready", "Every market is plain on-chain state with a small TypeScript SDK, so trading agents can read it and trade it."],
             ].map(([t, d]) => (
               <div key={t} className="rounded-xl border border-border/50 p-5">

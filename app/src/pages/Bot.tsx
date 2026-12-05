@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bot as BotIcon, ChevronDown, ChevronUp, Wallet } from "lucide-react";
+import { Bot as BotIcon, ChevronDown, ChevronUp } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import Navigation from "@/components/Navigation";
@@ -235,9 +235,6 @@ export default function Bot() {
             </h1>
             <p className="text-sm text-muted-foreground mt-1">Set a price range. The bot buys dips and sells rises inside it, all day.</p>
           </div>
-          {!connected && (
-            <Button onClick={connect}><Wallet className="w-4 h-4 mr-2" />{isPhantomInstalled ? "Connect Phantom" : "Install Phantom"}</Button>
-          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -294,8 +291,8 @@ export default function Bot() {
                 {inv > 0 && <div className="text-xs text-muted-foreground mt-1">{(perGridSol).toFixed(3)} SOL per grid</div>}
               </div>
 
-              <Button className="w-full h-11" disabled={working || !market} onClick={create}>
-                {problem ?? "Create"}
+              <Button className="w-full h-11" disabled={working || (connected && !market)} onClick={connected ? create : connect}>
+                {!connected ? (isPhantomInstalled ? "Connect Phantom" : "Install Phantom") : (problem ?? "Create")}
               </Button>
             </CardContent>
           </Card>

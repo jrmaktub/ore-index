@@ -113,14 +113,9 @@ export default function MineralFutures() {
             <Button variant="ghost" size="icon" onClick={refresh} disabled={loading} aria-label="Refresh">
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </Button>
-            {connected ? (
+            {connected && (
               <Button variant="outline" onClick={disconnect} className="text-xs">
                 <Wallet className="w-3 h-3 mr-1" /> {short(publicKey!)}
-              </Button>
-            ) : (
-              <Button onClick={connect}>
-                <Wallet className="w-4 h-4 mr-2" />
-                {isPhantomInstalled ? "Connect Phantom" : "Install Phantom"}
               </Button>
             )}
           </div>
@@ -260,7 +255,7 @@ export default function MineralFutures() {
                   </Button>
                 ) : (
                   <Button onClick={connect} className="w-full h-12">
-                    <Wallet className="w-4 h-4 mr-2" /> Connect Phantom to trade
+                    <Wallet className="w-4 h-4 mr-2" /> {isPhantomInstalled ? "Connect Phantom to trade" : "Install Phantom"}
                   </Button>
                 )}
               </CardContent>
