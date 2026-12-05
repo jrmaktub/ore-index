@@ -32,7 +32,7 @@ jobs:
         env:
           PAGES_BASE: /
           VITE_SOLANA_RPC: ${{ secrets.SOLANA_RPC }}
-      - run: cp dist/index.html dist/404.html
+      - run: cp dist/index.html dist/404.html && mkdir -p dist/trade dist/bot && cp dist/index.html dist/trade/index.html && cp dist/index.html dist/bot/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
