@@ -239,13 +239,6 @@ export default function MineralFutures() {
                     <Row label="Entry price" value={`${usd(market.markPrice)} / t`} />
                     <Row label="Position size" value={`${(amount ? parseFloat(amount) * leverage : 0).toFixed(3)} SOL`} />
                     <Row label="Fee (0.05%)" value={`${(parseFloat(amount) * FEE_RATE).toFixed(5)} SOL`} />
-                    <div className="pt-2 mt-2 border-t border-border/40">
-                      <div className="text-xs text-muted-foreground mb-1">If the price moves</div>
-                      {[-10, -5, 5, 10].map((m) => {
-                        const pnl = calcPnl(direction, market.markPrice * (1 + m / 100), market.markPrice, collateralLamports, leverage) / LAMPORTS_PER_SOL;
-                        return <Row key={m} label={`${m > 0 ? "+" : ""}${m}% (${usd(market.markPrice * (1 + m / 100))})`} value={`${pnl >= 0 ? "+" : ""}${pnl.toFixed(4)} SOL`} />;
-                      })}
-                    </div>
                   </div>
                 )}
 

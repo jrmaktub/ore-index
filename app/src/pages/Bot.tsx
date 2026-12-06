@@ -12,8 +12,7 @@ import { useSolanaWallet } from "@/hooks/useSolanaWallet";
 import { useMineralFutures, type PositionData } from "@/hooks/useMineralFutures";
 import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, RPC_URL, getPositionPDA, type CommodityName } from "@/constants/mineralFutures";
 import { calcPnl } from "@/lib/futuresMath";
-import { backtest, decide, levels, profitPerGrid, type GridBot } from "@/lib/grid";
-import { usePriceHistory } from "@/hooks/usePriceHistory";
+import { decide, levels, profitPerGrid, type GridBot } from "@/lib/grid";
 
 const SOL = 1_000_000_000;
 const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
@@ -78,9 +77,6 @@ export default function Bot() {
   const rangeOk = lo > 0 && hi > lo;
   const perGridSol = inv / count;
   const [pMin, pMax] = rangeOk ? profitPerGrid(lo, hi, count) : [0, 0];
-  const { points: history } = usePriceHistory(commodity, market?.lastPriceUpdate);
-  const replay = rangeOk && inv > 0 && history.length > 1 ? backtest(history.map((p) => p.price), lo, hi, count, perGridSol) : null;
-  const days = history.length > 1 ? (history[history.length - 1].ts - history[0].ts) / 86400 : 0;
   const problem =
     !connected ? "Connect your wallet" :
     !rangeOk ? "Upper price must be above lower price" :
@@ -278,14 +274,6 @@ export default function Bot() {
                   <span>Profit per grid</span>
                   <span>{rangeOk ? `${pMin.toFixed(2)}% - ${pMax.toFixed(2)}%` : "-"}</span>
                 </div>
-                {replay && (
-                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>Realized on the last {days.toFixed(1)} days of recorded prices</span>
-                    <span className={replay.profit > 0 ? "text-emerald-400" : ""}>
-                      {replay.profit >= 0 ? "+" : ""}{replay.profit.toFixed(4)} SOL · {replay.trades} trades
-                    </span>
-                  </div>
-                )}
               </div>
 
               <div>

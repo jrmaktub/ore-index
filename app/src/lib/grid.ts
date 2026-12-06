@@ -46,21 +46,3 @@ export function decide(lower: number, upper: number, count: number, price: numbe
   }
   return out;
 }
-
-/** Replays a bot over recorded prices (oldest first). Profit and per-grid collateral are in SOL; fees are 0.05% on open and close. */
-export function backtest(prices: number[], lower: number, upper: number, count: number, perGrid: number, feeRate = 0.0005) {
-  const open: boolean[] = Array(count).fill(false);
-  const entry: number[] = Array(count).fill(0);
-  let started = false, profit = 0, trades = 0;
-  for (const price of prices) {
-    for (const a of decide(lower, upper, count, price, open, started)) {
-      if (a.kind === "open") { open[a.grid] = true; entry[a.grid] = price; continue; }
-      const gain = (perGrid * (price - entry[a.grid])) / entry[a.grid];
-      profit += gain - perGrid * feeRate - (perGrid + gain) * feeRate;
-      trades++;
-      open[a.grid] = false;
-    }
-    started = true;
-  }
-  return { profit, trades };
-}
