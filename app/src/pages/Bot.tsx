@@ -280,7 +280,7 @@ export default function Bot() {
                 </div>
                 {replay && (
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>On the last {days.toFixed(1)} days of recorded prices</span>
+                    <span>Realized on the last {days.toFixed(1)} days of recorded prices</span>
                     <span className={replay.profit > 0 ? "text-emerald-400" : ""}>
                       {replay.profit >= 0 ? "+" : ""}{replay.profit.toFixed(4)} SOL · {replay.trades} trades
                     </span>
