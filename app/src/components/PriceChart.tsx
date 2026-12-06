@@ -59,7 +59,7 @@ export default function PriceChart({
           )}
         </div>
         <div className="flex gap-1">
-          {(["1H", "4H", "1D", "1W", "ALL"] as TimeFrame[]).map((t) => (
+          {(["ALL", "1W", "1D", "4H", "1H"] as TimeFrame[]).map((t) => (
             <button
               key={t}
               onClick={() => setTf(t)}
