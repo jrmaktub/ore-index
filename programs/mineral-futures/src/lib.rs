@@ -367,6 +367,97 @@ pub mod mineral_futures {
         // Anchor's close constraint handles the lamport transfer
         Ok(())
     }
+
+    /// Creates a long-only 1x grid bot and funds it with `per_grid * count`. The money sits in the
+    /// bot account, which only this program can move: to the market pot when a grid buys, and back
+    /// to the owner when the owner closes the bot.
+    pub fn create_bot(
+        ctx: Context<CreateBot>,
+        nonce: i64,
+        lower: u64,
+        upper: u64,
+        count: u8,
+        per_grid: u64,
+    ) -> Result<()> {
+        require!(count >= 2 && count as usize <= MAX_GRIDS, FuturesError::BadGrid);
+        require!(lower > 0 && upper > lower && upper - lower >= count as u64, FuturesError::BadGrid);
+        require!(per_grid >= MIN_COLLATERAL, FuturesError::CollateralTooSmall);
+
+        let deposit = per_grid.checked_mul(count as u64).ok_or(FuturesError::BadGrid)?;
+        anchor_lang::system_program::transfer(
+            CpiContext::new(
+                ctx.accounts.system_program.to_account_info(),
+                anchor_lang::system_program::Transfer {
+                    from: ctx.accounts.owner.to_account_info(),
+                    to: ctx.accounts.bot.to_account_info(),
+                },
+            ),
+            deposit,
+        )?;
+
+        let bot = &mut ctx.accounts.bot;
+        bot.owner = ctx.accounts.owner.key();
+        bot.market = ctx.accounts.market.key();
+        bot.nonce = nonce;
+        bot.lower = lower;
+        bot.upper = upper;
+        bot.count = count;
+        bot.per_grid = per_grid;
+        bot.bump = ctx.bumps.bot;
+        Ok(())
+    }
+
+    /// Applies the grid rules at the current oracle price. Anyone can call it: the caller chooses
+    /// nothing, and no money can leave the bot except into the market pot.
+    pub fn crank_bot(ctx: Context<CrankBot>) -> Result<()> {
+        try_apply_funding(&mut ctx.accounts.market)?;
+        require!(!ctx.accounts.market.is_paused, FuturesError::MarketPaused);
+        let now = Clock::get()?.unix_timestamp;
+        require!(now - ctx.accounts.market.last_price_update <= MAX_PRICE_AGE, FuturesError::StalePrice);
+
+        let price = ctx.accounts.market.mark_price;
+        let bot_info = ctx.accounts.bot.to_account_info();
+        let vault_info = ctx.accounts.vault.to_account_info();
+        let fee_info = ctx.accounts.authority.to_account_info();
+        let bot_rent = Rent::get()?.minimum_balance(bot_info.data_len());
+        let bot = &mut ctx.accounts.bot;
+        let market = &mut ctx.accounts.market;
+
+        for i in 0..bot.count as usize {
+            let buy = grid_level(bot.lower, bot.upper, bot.count, i);
+            let sell = grid_level(bot.lower, bot.upper, bot.count, i + 1);
+            let holding = bot.collateral[i] > 0;
+            match grid_action(holding, bot.started, price, buy, sell) {
+                GridAction::Sell => bot_sell(bot, market, &bot_info, &vault_info, i)?,
+                GridAction::Buy => {
+                    // A grid is skipped when the bot no longer has enough idle SOL for it.
+                    if bot_info.lamports().saturating_sub(bot_rent) < bot.per_grid {
+                        continue;
+                    }
+                    bot_buy(bot, market, &bot_info, &vault_info, &fee_info, i)?;
+                }
+                GridAction::Hold => {}
+            }
+        }
+        bot.started = true;
+        Ok(())
+    }
+
+    /// The owner sells every grid at the current price and gets all of the bot's SOL back.
+    pub fn close_bot(ctx: Context<CloseBot>) -> Result<()> {
+        try_apply_funding(&mut ctx.accounts.market)?;
+        let bot_info = ctx.accounts.bot.to_account_info();
+        let vault_info = ctx.accounts.vault.to_account_info();
+        let bot = &mut ctx.accounts.bot;
+        let market = &mut ctx.accounts.market;
+        for i in 0..bot.count as usize {
+            if bot.collateral[i] > 0 {
+                bot_sell(bot, market, &bot_info, &vault_info, i)?;
+            }
+        }
+        // Anchor's close constraint sends the account's lamports to the owner.
+        Ok(())
+    }
 }
 
 // ─── Pure helpers (unit tested below) ───────────────────────────────────────
@@ -475,6 +566,156 @@ fn calc_funding_payment(direction: u8, cumulative: i64, entry_rate: i64, collate
         .checked_div(BPS_DENOMINATOR as i64)
         .unwrap_or(0);
     if direction == 0 { -raw } else { raw }
+}
+
+// ─── Grid bot ───────────────────────────────────────────────────────────────
+
+pub const MAX_GRIDS: usize = 10;
+
+#[derive(Debug, PartialEq)]
+pub enum GridAction {
+    Buy,
+    Sell,
+    Hold,
+}
+
+/// Price of grid line `i`, from `lower` (0) to `upper` (count).
+pub fn grid_level(lower: u64, upper: u64, count: u8, i: usize) -> u64 {
+    lower + ((upper - lower) as u128 * i as u128 / count as u128) as u64
+}
+
+/// A grid sells at its upper line and buys at its lower line. On the first run, every grid whose
+/// upper line is above the price buys straight away.
+pub fn grid_action(holding: bool, started: bool, price: u64, buy: u64, sell: u64) -> GridAction {
+    if holding {
+        if price >= sell { GridAction::Sell } else { GridAction::Hold }
+    } else if price <= buy || (!started && price < sell) {
+        GridAction::Buy
+    } else {
+        GridAction::Hold
+    }
+}
+
+/// Same bookkeeping as `open_position` for a 1x long, paid from the bot account.
+fn bot_buy<'info>(
+    bot: &mut GridBot,
+    market: &mut Market,
+    bot_info: &AccountInfo<'info>,
+    vault_info: &AccountInfo<'info>,
+    fee_info: &AccountInfo<'info>,
+    i: usize,
+) -> Result<()> {
+    let gross = bot.per_grid;
+    let fee = gross.checked_mul(TAKER_FEE_BPS).unwrap_or(0) / BPS_DENOMINATOR;
+    let net = gross - fee;
+
+    **bot_info.try_borrow_mut_lamports()? -= gross;
+    **vault_info.try_borrow_mut_lamports()? += net;
+    **fee_info.try_borrow_mut_lamports()? += fee;
+
+    bot.collateral[i] = net;
+    bot.entry_price[i] = market.mark_price;
+    bot.entry_funding[i] = market.funding_rate_cumulative;
+
+    market.open_interest_long = market.open_interest_long.saturating_add(net);
+    market.notional_long = market.notional_long.saturating_add(net);
+    market.max_loss_long = market.max_loss_long.saturating_add(max_loss_at_cap(net, 1));
+    market.total_fees_collected = market.total_fees_collected.saturating_add(fee);
+    Ok(())
+}
+
+/// Same settlement as `close_position` for a 1x long, paid back into the bot account.
+fn bot_sell<'info>(
+    bot: &mut GridBot,
+    market: &mut Market,
+    bot_info: &AccountInfo<'info>,
+    vault_info: &AccountInfo<'info>,
+    i: usize,
+) -> Result<()> {
+    let collateral = bot.collateral[i];
+    let pnl = calc_pnl(0, market.mark_price, bot.entry_price[i], collateral, 1);
+    let funding = calc_funding_payment(0, market.funding_rate_cumulative, bot.entry_funding[i], collateral);
+    let rent_min = Rent::get()?.minimum_balance(8);
+    let pool = free_reserve(vault_info.lamports(), rent_min, market.open_interest_long, market.open_interest_short);
+    let raw = settle(collateral, pnl.saturating_add(funding), pool);
+    let close_fee = raw.checked_mul(TAKER_FEE_BPS).unwrap_or(0) / BPS_DENOMINATOR;
+    let payout = (raw - close_fee).min(vault_info.lamports().saturating_sub(rent_min));
+
+    **vault_info.try_borrow_mut_lamports()? -= payout;
+    **bot_info.try_borrow_mut_lamports()? += payout;
+
+    bot.realized = bot.realized.saturating_add(payout as i64 - bot.per_grid as i64);
+    bot.trades = bot.trades.saturating_add(1);
+    bot.collateral[i] = 0;
+
+    market.open_interest_long = market.open_interest_long.saturating_sub(collateral);
+    market.notional_long = market.notional_long.saturating_sub(collateral);
+    market.max_loss_long = market.max_loss_long.saturating_sub(max_loss_at_cap(collateral, 1));
+    Ok(())
+}
+
+/// A grid holds a position when its `collateral` is above zero.
+#[account]
+#[derive(InitSpace)]
+pub struct GridBot {
+    pub owner: Pubkey,
+    pub market: Pubkey,
+    pub nonce: i64,
+    pub lower: u64,
+    pub upper: u64,
+    pub count: u8,
+    pub per_grid: u64,
+    pub started: bool,
+    pub bump: u8,
+    pub trades: u32,
+    /// Lamports gained or lost by completed buy-and-sell rounds.
+    pub realized: i64,
+    pub collateral: [u64; MAX_GRIDS],
+    pub entry_price: [u64; MAX_GRIDS],
+    pub entry_funding: [i64; MAX_GRIDS],
+}
+
+#[derive(Accounts)]
+#[instruction(nonce: i64)]
+pub struct CreateBot<'info> {
+    #[account(
+        init, payer = owner, space = 8 + GridBot::INIT_SPACE,
+        seeds = [b"bot", owner.key().as_ref(), &nonce.to_le_bytes()], bump,
+    )]
+    pub bot: Box<Account<'info, GridBot>>,
+    pub market: Account<'info, Market>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct CrankBot<'info> {
+    #[account(mut, has_one = market @ FuturesError::InvalidMarket)]
+    pub bot: Box<Account<'info, GridBot>>,
+    #[account(mut)]
+    pub market: Account<'info, Market>,
+    #[account(mut, seeds = [b"vault", market.key().as_ref()], bump = market.vault_bump)]
+    pub vault: Account<'info, VaultAccount>,
+    /// CHECK: Market authority / fee collector
+    #[account(mut, constraint = authority.key() == market.authority @ FuturesError::Unauthorized)]
+    pub authority: AccountInfo<'info>,
+}
+
+#[derive(Accounts)]
+pub struct CloseBot<'info> {
+    #[account(
+        mut, close = owner,
+        has_one = owner @ FuturesError::Unauthorized,
+        has_one = market @ FuturesError::InvalidMarket,
+    )]
+    pub bot: Box<Account<'info, GridBot>>,
+    #[account(mut)]
+    pub market: Account<'info, Market>,
+    #[account(mut, seeds = [b"vault", market.key().as_ref()], bump = market.vault_bump)]
+    pub vault: Account<'info, VaultAccount>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
 }
 
 // ─── Accounts ───────────────────────────────────────────────────────────────
@@ -803,6 +1044,8 @@ pub enum FuturesError {
     InvalidForwarder,
     #[msg("Report could not be decoded")]
     BadReport,
+    #[msg("Bad grid settings")]
+    BadGrid,
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
@@ -831,6 +1074,20 @@ mod tests {
     #[test]
     fn pnl_losses_are_not_capped() {
         assert!(calc_pnl(0, 10, 100, SOL, 10) < -(SOL as i64));
+    }
+
+    #[test]
+    fn grid_rules() {
+        assert_eq!(grid_level(100, 200, 5, 0), 100);
+        assert_eq!(grid_level(100, 200, 5, 5), 200);
+        // First run: buy every grid whose sell line is above the price.
+        assert_eq!(grid_action(false, false, 150, 160, 180), GridAction::Buy);
+        assert_eq!(grid_action(false, false, 150, 100, 120), GridAction::Hold);
+        // Later: buy only at or below the buy line, sell at or above the sell line.
+        assert_eq!(grid_action(false, true, 150, 140, 160), GridAction::Hold);
+        assert_eq!(grid_action(false, true, 140, 140, 160), GridAction::Buy);
+        assert_eq!(grid_action(true, true, 159, 140, 160), GridAction::Hold);
+        assert_eq!(grid_action(true, true, 160, 140, 160), GridAction::Sell);
     }
 
     #[test]

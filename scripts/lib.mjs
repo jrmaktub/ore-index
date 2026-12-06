@@ -161,3 +161,32 @@ export const ixInitReportConfig = (admin, forwarderProgram) =>
   ]);
 export const ixSetForwarder = (admin, forwarderProgram) =>
   ix("set_forwarder", [forwarderProgram.toBuffer()], [meta(reportConfigPda(), false, true), meta(admin, true, false)]);
+
+// ─── Grid bot (the bot's money and positions live in a program account) ──────
+export const BOT_SIZE = 359;
+export const botPda = (owner, nonce) => PublicKey.findProgramAddressSync([enc.encode("bot"), owner.toBytes(), i64(nonce)], PROGRAM_ID)[0];
+export const ixCreateBot = (owner, commodity, nonce, lower, upper, count, perGrid) =>
+  ix("create_bot", [i64(nonce), u64(lower), u64(upper), Buffer.from([count]), u64(perGrid)], [
+    meta(botPda(owner, nonce), false, true), meta(marketPda(commodity), false, false),
+    meta(owner, true, true), meta(SystemProgram.programId, false, false),
+  ]);
+export const ixCrankBot = (bot, market, authority) =>
+  ix("crank_bot", [], [meta(bot, false, true), meta(market, false, true), meta(vaultPda(market), false, true), meta(authority, false, true)]);
+export const ixCloseBot = (bot, market, owner) =>
+  ix("close_bot", [], [meta(bot, false, true), meta(market, false, true), meta(vaultPda(market), false, true), meta(owner, true, true)]);
+
+export function parseBot(key, d) {
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  const count = d[96];
+  const list = (at) => Array.from({ length: count }, (_, i) => Number(v.getBigUint64(at + 8 * i, true)));
+  return {
+    key, owner: new PublicKey(d.subarray(8, 40)), market: new PublicKey(d.subarray(40, 72)),
+    lower: Number(v.getBigUint64(80, true)), upper: Number(v.getBigUint64(88, true)), count,
+    perGrid: Number(v.getBigUint64(97, true)), started: d[105] === 1, trades: v.getUint32(107, true),
+    realized: Number(v.getBigInt64(111, true)), collateral: list(119), entryPrice: list(199),
+  };
+}
+export async function readBots() {
+  const accts = await connection.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: BOT_SIZE }] });
+  return accts.map(({ pubkey, account }) => parseBot(pubkey, account.data));
+}

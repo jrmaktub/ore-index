@@ -101,7 +101,7 @@ export default function Landing() {
           <h2 className="text-2xl font-bold text-center">Built like a real venue</h2>
           <div className="mt-6 grid sm:grid-cols-2 gap-3">
             {[
-              ["Margin and risk engine", "Up to 10x leverage. A trade is only accepted if the reserve can pay it, and the check runs on-chain."],
+              ["Margin and risk engine", "Up to 10x leverage. Profit counts up to a 30% price move and is paid from the market's free pot, never from other traders' collateral."],
               ["Liquidations and keepers", "Open-source liquidator and price keeper bots run against the program. Anyone can run one and earn the liquidation reward."],
               ["Oracle and price feed", "Spot prices from Metals-API, signed by the Chainlink network and written on-chain with a 64-point history the chart reads directly."],
               ["Agent-ready", "Every market is plain on-chain state with a small TypeScript SDK, so trading agents can read it and trade it."],
