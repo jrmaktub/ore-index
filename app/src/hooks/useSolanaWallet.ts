@@ -5,6 +5,7 @@ interface PhantomProvider {
   connect: () => Promise<{ publicKey: { toString: () => string } }>;
   disconnect: () => Promise<void>;
   signTransaction: (transaction: unknown) => Promise<unknown>;
+  signMessage: (message: Uint8Array, display?: "utf8" | "hex") => Promise<{ signature: Uint8Array }>;
   signAllTransactions: (transactions: unknown[]) => Promise<unknown[]>;
   signAndSendTransaction: (transaction: unknown, options?: unknown) => Promise<{ signature: string }>;
   publicKey: { toString: () => string; toBytes: () => Uint8Array } | null;

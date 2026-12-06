@@ -12,6 +12,7 @@ import { useSolanaWallet } from "@/hooks/useSolanaWallet";
 import { useMineralFutures, type PositionData } from "@/hooks/useMineralFutures";
 import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, RPC_URL, getPositionPDA, type CommodityName } from "@/constants/mineralFutures";
 import { calcPnl } from "@/lib/futuresMath";
+import { botWalletFromSignature, botWalletMessage } from "@/lib/botWallet";
 import { decide, levels, profitPerGrid, type GridBot } from "@/lib/grid";
 
 const SOL = 1_000_000_000;
@@ -154,17 +155,57 @@ export default function Bot() {
     await Promise.all([refresh(), refreshUser()]);
   }
 
+  /** Signs once with your wallet to get your bot wallet back (or make it). */
+  async function unlockBotWallet(): Promise<Keypair> {
+    const { signature } = await provider!.signMessage(new TextEncoder().encode(botWalletMessage(publicKey!)), "utf8");
+    const kp = await botWalletFromSignature(signature);
+    const old = localStorage.getItem(walletKey(publicKey!));
+    if (old) localStorage.setItem(`${walletKey(publicKey!)}:previous`, old);
+    localStorage.setItem(walletKey(publicKey!), JSON.stringify(Array.from(kp.secretKey)));
+    setBotKp(kp);
+    return kp;
+  }
+
+  async function restore() {
+    setWorking(true);
+    try {
+      await unlockBotWallet();
+      toast.success("Bot wallet restored");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message.slice(0, 120) : "Could not restore");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  /** Closes every position the bot wallet holds and sends all of its SOL to your wallet. */
+  async function withdrawAll() {
+    if (!botSigner || !botKp) return;
+    busy.current = true;
+    setWorking(true);
+    try {
+      for (const pos of live.current.positions) await closePosition(botSigner, pos);
+      save([]);
+      const lamports = await connection.getBalance(botKp.publicKey);
+      if (lamports > 5_000) await transfer("bot", botKp, lamports - 5_000);
+      toast.success("All positions closed, SOL returned.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message.slice(0, 120) : "Could not withdraw");
+    } finally {
+      busy.current = false;
+      setWorking(false);
+      refresh();
+    }
+  }
+
   async function create() {
     if (problem || !market) return toast.error(problem ?? "Market not loaded");
     setWorking(true);
     try {
-      // First bot: make the bot wallet. Then top it up from your wallet (the only popup).
-      let kp = botKp;
-      if (!kp) {
-        kp = Keypair.generate();
-        localStorage.setItem(walletKey(publicKey!), JSON.stringify(Array.from(kp.secretKey)));
-        setBotKp(kp);
-      }
+      // First bot: sign to unlock the bot wallet, then top it up from your wallet.
+      // An empty wallet is replaced too, so every funded one can be restored by signing.
+      const reuse = botKp && (bots.length > 0 || positions.length > 0 || botBalance > 0.001);
+      const kp = reuse ? botKp : await unlockBotWallet();
       const have = (await connection.getBalance(kp.publicKey)) / SOL;
       const need = inv + FEE_BUFFER - have;
       if (need > 0) await transfer("user", kp, Math.ceil(need * SOL));
@@ -306,16 +347,20 @@ export default function Bot() {
                 <div className="text-xs text-muted-foreground flex items-center gap-3">
                   <span>Bot wallet {botKey!.slice(0, 4)}...{botKey!.slice(-4)} · {botBalance.toFixed(3)} SOL</span>
                   <button className="text-primary" onClick={() => { navigator.clipboard.writeText(JSON.stringify(Array.from(botKp.secretKey))); toast.success("Bot wallet key copied"); }}>Copy key</button>
-                  {bots.length === 0 && botBalance > 0.001 && (
-                    <button className="text-primary" disabled={working} onClick={async () => {
-                      try { await transfer("bot", botKp, Math.floor(botBalance * SOL) - 5_000); toast.success("SOL returned"); } catch (e) { toast.error(e instanceof Error ? e.message.slice(0, 100) : "Failed"); }
-                    }}>Withdraw</button>
+                  {(positions.length > 0 || botBalance > 0.001) && (
+                    <button className="text-primary" disabled={working} onClick={withdrawAll}>Withdraw all</button>
                   )}
                 </div>
+              )}
+              {connected && !botKp && (
+                <button className="text-xs text-primary" disabled={working} onClick={restore}>Restore my bot wallet</button>
               )}
             </div>
           </CardHeader>
           <CardContent>
+            <p className="text-xs text-muted-foreground mb-2">
+              Bots trade while this page is open. Your funds stay in your bot wallet, and you can withdraw them any time from any device.
+            </p>
             {bots.length === 0 ? (
               <div className="text-sm text-muted-foreground py-6 text-center">No bots yet.</div>
             ) : (
