@@ -103,7 +103,7 @@ export default function Landing() {
             {[
               ["Margin and risk engine", "Up to 10x leverage. Profit counts up to a 30% price move and is paid from the market's free pot, never from other traders' collateral."],
               ["Liquidations and keepers", "Keepers run grid bots and liquidations around the clock. The liquidator is open source, and anyone can run one and earn the reward."],
-              ["Oracle and price feed", "Spot prices from Metals-API, delivered by a Chainlink CRE workflow and written on-chain with a 64-point history the chart reads directly."],
+              ["Oracle and price feed", "We use Chainlink and Metals-API for our price feed."],
               ["Agent-ready", "Every market is plain on-chain state with a small JavaScript client, so trading agents can read it and trade it."],
             ].map(([t, d]) => (
               <div key={t} className="rounded-xl border border-border/50 p-5">
