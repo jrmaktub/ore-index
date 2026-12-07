@@ -13,6 +13,9 @@ const ago = (ts: number) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
 };
 
+// Estimated yearly market value of each metal.
+const MARKET_VALUE: Record<string, string> = { ANTIMONY: "~$1.5B", TUNGSTEN_APT: "~$5B", NDPR_OXIDE: "~$5B" };
+
 export default function Landing() {
   const { markets } = useMineralFutures(null);
   const live = COMMODITIES.filter((c) => markets[c]);
@@ -75,6 +78,9 @@ export default function Landing() {
                 </div>
                 <div className="mt-2 text-xl font-mono font-bold">{usd(markets[c]!.markPrice)}</div>
                 <div className="text-xs text-muted-foreground">per ton</div>
+                {MARKET_VALUE[c] && (
+                  <div className="mt-3 text-xs text-muted-foreground">Market value: {MARKET_VALUE[c]} a year</div>
+                )}
               </Link>
             ))}
           </div>
