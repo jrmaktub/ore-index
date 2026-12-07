@@ -19,6 +19,7 @@ import {
   MARKET_PDAS,
   type CommodityName,
 } from "@/constants/mineralFutures";
+import { signedUsd, useSolUsd } from "@/hooks/useSolUsd";
 import { calcPnl } from "@/lib/futuresMath";
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
@@ -56,6 +57,7 @@ export default function MineralFutures() {
   const [amount, setAmount] = useState("");
   const [placing, setPlacing] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
+  const solUsd = useSolUsd();
 
   const market = markets[selected] ?? null;
   const collateralLamports = Math.round((parseFloat(amount) || 0) * LAMPORTS_PER_SOL);
@@ -313,6 +315,7 @@ export default function MineralFutures() {
                                 {profit ? "+" : ""}
                                 {sol(pnl)} SOL
                                 <span className="text-[10px] ml-1">({(pct * 100).toFixed(1)}%)</span>
+                                <span className="block text-[11px]">{signedUsd(pnl, solUsd)}</span>
                               </span>
                             </div>
                           </div>

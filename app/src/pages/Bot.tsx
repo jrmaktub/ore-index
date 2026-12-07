@@ -12,6 +12,7 @@ import { useSolanaWallet } from "@/hooks/useSolanaWallet";
 import { useMineralFutures } from "@/hooks/useMineralFutures";
 import { useGridBots, type OnChainBot } from "@/hooks/useGridBots";
 import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, MARKET_PDAS, RPC_URL, type CommodityName } from "@/constants/mineralFutures";
+import { signedUsd, useSolUsd } from "@/hooks/useSolUsd";
 import { calcPnl } from "@/lib/futuresMath";
 import { levels, profitPerGrid } from "@/lib/grid";
 
@@ -31,6 +32,7 @@ export default function Bot() {
   const { markets } = useMineralFutures(publicKey);
   const { bots, createBot, closeBot } = useGridBots(publicKey);
   const [userBalance, setUserBalance] = useState(0);
+  const solUsd = useSolUsd();
 
   const [commodity, setCommodity] = useState<CommodityName>("ANTIMONY");
   const [lower, setLower] = useState("");
@@ -199,8 +201,14 @@ export default function Bot() {
                         <div className="font-semibold">{name ? `${COMMODITY_ICON[name]} ${COMMODITY_LABEL[name]}` : "Market"}</div>
                         <div className="text-muted-foreground">{usd(b.lower)} - {usd(b.upper)}</div>
                         <div>{sol(b.perGrid * b.count)} SOL</div>
-                        <div style={pnlColor(b.realized)}>{sign(b.realized)} <span className="text-muted-foreground text-xs">grid ({b.trades})</span></div>
-                        <div style={pnlColor(floating)}>{sign(floating)} <span className="text-muted-foreground text-xs">floating</span></div>
+                        <div style={pnlColor(b.realized)}>
+                          {sign(b.realized)} SOL <span className="text-muted-foreground text-xs">grid ({b.trades})</span>
+                          <div className="text-xs">{signedUsd(b.realized, solUsd)}</div>
+                        </div>
+                        <div style={pnlColor(floating)}>
+                          {sign(floating)} SOL <span className="text-muted-foreground text-xs">floating</span>
+                          <div className="text-xs">{signedUsd(floating, solUsd)}</div>
+                        </div>
                         <div className="flex gap-2 justify-end">
                           <Button size="sm" variant="ghost" onClick={() => setOpen(open === b.address ? null : b.address)}>
                             Details {open === b.address ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}

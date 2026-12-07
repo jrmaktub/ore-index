@@ -84,7 +84,7 @@ export default function Landing() {
           <h2 className="text-2xl font-bold text-center">How it works</h2>
           <div className="mt-6 grid sm:grid-cols-3 gap-3">
             {[
-              ["1", "A real price, on-chain", "Metals-API spot prices are fetched by a Chainlink CRE workflow, agreed on by the network and written to Solana every 4 hours."],
+              ["1", "A real price, on-chain", "Metals-API spot prices are fetched by a Chainlink CRE workflow and written to Solana every 4 hours."],
               ["2", "Trade or automate", "Open a long or short with SOL, or let the grid bot buy dips and sell rises inside a range you set."],
               ["3", "Paid from an open pot", "Winners are paid from an on-chain pot that anyone can inspect. Your collateral is never lent out."],
             ].map(([n, t, d]) => (
@@ -102,9 +102,9 @@ export default function Landing() {
           <div className="mt-6 grid sm:grid-cols-2 gap-3">
             {[
               ["Margin and risk engine", "Up to 10x leverage. Profit counts up to a 30% price move and is paid from the market's free pot, never from other traders' collateral."],
-              ["Liquidations and keepers", "Open-source liquidator and price keeper bots run against the program. Anyone can run one and earn the liquidation reward."],
-              ["Oracle and price feed", "Spot prices from Metals-API, signed by the Chainlink network and written on-chain with a 64-point history the chart reads directly."],
-              ["Agent-ready", "Every market is plain on-chain state with a small TypeScript SDK, so trading agents can read it and trade it."],
+              ["Liquidations and keepers", "A keeper runs grid bots around the clock. Anyone can run the open-source liquidator and earn the liquidation reward."],
+              ["Oracle and price feed", "Spot prices from Metals-API, delivered by a Chainlink CRE workflow and written on-chain with a 64-point history the chart reads directly."],
+              ["Agent-ready", "Every market is plain on-chain state with a small JavaScript client, so trading agents can read it and trade it."],
             ].map(([t, d]) => (
               <div key={t} className="rounded-xl border border-border/50 p-5">
                 <div className="font-semibold">{t}</div>

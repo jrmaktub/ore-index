@@ -25,7 +25,7 @@ jobs:
           KEYPAIR_JSON: ${{ secrets.ORACLE_KEY }}
           SOLANA_RPC: ${{ secrets.SOLANA_RPC }}
           METALS_API_KEY: ${{ secrets.METALS_API_KEY }}
-      # Publish the inputs behind every price (spot quote and customs cross-check) so anyone can audit them.
+      # Publish the inputs behind every price so anyone can audit them.
       - name: Commit prices.json
         working-directory: .
         run: |
