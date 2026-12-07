@@ -84,7 +84,7 @@ export default function Landing() {
           <h2 className="text-2xl font-bold text-center">How it works</h2>
           <div className="mt-6 grid sm:grid-cols-3 gap-3">
             {[
-              ["1", "A real price, on-chain", "Metals-API spot prices are fetched by a Chainlink CRE workflow and written to Solana."],
+              ["1", "A real price, on-chain", "Metals-API spot prices are fetched by a Chainlink CRE workflow and written to Solana every 4 hours."],
               ["2", "Trade or automate", "Open a long or short with SOL, or let the grid bot buy dips and sell rises inside a range you set."],
               ["3", "Paid from an open pot", "Winners are paid from an on-chain pot that anyone can inspect. Your collateral is never lent out."],
             ].map(([n, t, d]) => (

@@ -115,7 +115,7 @@ export default function PriceChart({
           </ResponsiveContainer>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground mt-2">Daily spot history from Metals-API, then on-chain updates.</p>
+      <p className="text-[11px] text-muted-foreground mt-2">Daily spot history from Metals-API, then on-chain updates every 4 hours.</p>
     </div>
   );
 }
