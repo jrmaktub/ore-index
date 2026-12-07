@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { Connection } from "@solana/web3.js";
+import history from "@/constants/priceHistory.json";
 import { HISTORY_LEN, RPC_URL, getHistoryPDA, getMarketPDA, type CommodityName } from "@/constants/mineralFutures";
 
 const connection = new Connection(RPC_URL, "confirmed");
+
+// Metals-API daily spot prices up to this time, on-chain updates from it.
+export const ONCHAIN_FROM = Date.UTC(2026, 11, 7) / 1000;
+const DAILY = history as unknown as Partial<Record<CommodityName, [number, number][]>>;
 
 export interface PricePoint {
   ts: number; // unix seconds
@@ -27,7 +32,7 @@ function parseHistory(data: Uint8Array): PricePoint[] {
   return out;
 }
 
-/** Oracle prices recorded on-chain. */
+/** Daily spot history followed by the oracle prices recorded on-chain. */
 export function usePriceHistory(commodity: CommodityName, refreshKey?: unknown) {
   const [points, setPoints] = useState<PricePoint[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,5 +55,6 @@ export function usePriceHistory(commodity: CommodityName, refreshKey?: unknown) 
     };
   }, [commodity, refreshKey]);
 
-  return { points, loading };
+  const daily = (DAILY[commodity] ?? []).map(([ts, price]) => ({ ts, price }));
+  return { points: [...daily, ...points.filter((p) => p.ts >= ONCHAIN_FROM)], loading };
 }

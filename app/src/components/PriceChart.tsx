@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { usePriceHistory } from "@/hooks/usePriceHistory";
+import { ONCHAIN_FROM, usePriceHistory } from "@/hooks/usePriceHistory";
 import { COMMODITY_LABEL, type CommodityName } from "@/constants/mineralFutures";
 
-type TimeFrame = "1H" | "4H" | "1D" | "1W" | "ALL";
-const RANGE: Record<TimeFrame, number> = { "1H": 3600, "4H": 14400, "1D": 86400, "1W": 604800, ALL: Infinity };
+type TimeFrame = "1H" | "4H" | "1D" | "1W" | "1M" | "ALL";
+const RANGE: Record<TimeFrame, number> = { "1H": 3600, "4H": 14400, "1D": 86400, "1W": 604800, "1M": 2592000, ALL: Infinity };
 
 const fmtUsd = (n: number) => `$${Math.round(n).toLocaleString()}`;
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -59,7 +59,7 @@ export default function PriceChart({
           )}
         </div>
         <div className="flex gap-1">
-          {(["ALL", "1W", "1D", "4H", "1H"] as TimeFrame[]).map((t) => (
+          {(["ALL", "1M", "1W", "1D", "4H", "1H"] as TimeFrame[]).map((t) => (
             <button
               key={t}
               onClick={() => setTf(t)}
@@ -107,14 +107,15 @@ export default function PriceChart({
               />
               <Tooltip
                 contentStyle={{ background: "hsl(240,10%,10%)", border: "1px solid hsl(240,5%,20%)", borderRadius: 8, fontSize: 12 }}
-                labelFormatter={(ts: number) => new Date(ts * 1000).toLocaleString()}
+                labelFormatter={(ts: number) => (ts < ONCHAIN_FROM ? fmtDate(ts) : new Date(ts * 1000).toLocaleString())}
                 formatter={(v: number) => [`${fmtUsd(v)}/ton`, "Price"]}
               />
-              <Area type="monotone" dataKey="price" stroke={color} strokeWidth={2} fill="url(#priceFill)" isAnimationActive={false} />
+              <Area type="stepAfter" dataKey="price" stroke={color} strokeWidth={2} fill="url(#priceFill)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         )}
       </div>
+      <p className="text-[11px] text-muted-foreground mt-2">Daily spot history from Metals-API, then on-chain updates.</p>
     </div>
   );
 }
