@@ -102,7 +102,7 @@ export default function Landing() {
           <div className="mt-6 grid sm:grid-cols-2 gap-3">
             {[
               ["Margin and risk engine", "Up to 10x leverage. Profit counts up to a 30% price move and is paid from the market's free pot, never from other traders' collateral."],
-              ["Liquidations and keepers", "A keeper runs grid bots around the clock. Anyone can run the open-source liquidator and earn the liquidation reward."],
+              ["Liquidations and keepers", "Keepers run grid bots and liquidations around the clock. The liquidator is open source, and anyone can run one and earn the reward."],
               ["Oracle and price feed", "Spot prices from Metals-API, delivered by a Chainlink CRE workflow and written on-chain with a 64-point history the chart reads directly."],
               ["Agent-ready", "Every market is plain on-chain state with a small JavaScript client, so trading agents can read it and trade it."],
             ].map(([t, d]) => (

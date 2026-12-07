@@ -26,6 +26,7 @@ flowchart LR
   G -->|oracle key: update_price| P
   K[Bot keeper<br/>AWS server, every minute] -->|crank_bot| P
   S[Chainlink SOL/USD feed] --> A[Web app<br/>oreindex.net]
+  L[Liquidator<br/>AWS server, every minute] -->|liquidate| P
   P <--> A
   W[Phantom wallet] <--> A
   P --> J[prices.json<br/>published to this repo]
@@ -39,6 +40,7 @@ flowchart LR
 | Second price path | GitHub Actions | `scripts/daily-update.mjs` |
 | Price publisher | AWS server, every 4 hours | `scripts/daily-update.mjs --record` |
 | Grid bot keeper | AWS server, every minute | `scripts/bot-crank.mjs` |
+| Liquidator | AWS server, every minute | `scripts/liquidator.mjs` |
 
 The app reads markets, positions, bots and price history straight from the chain. There is no backend database.
 
@@ -60,7 +62,7 @@ Profits are also shown in dollars, converted with the [Chainlink SOL/USD devnet 
 
 **Perpetuals.** Long or short with SOL, up to 10x leverage, opened instantly at the oracle price. Each market is one shared pot. Profit counts up to a 30% price move and is paid from the pot's free funds, never from other traders' collateral. Anyone can top the pot up, and the admin can withdraw only the free funds.
 
-**Liquidations.** A position that has lost 90% of its collateral can be liquidated by anyone, who earns 2% of the collateral. `scripts/liquidator.mjs` automates it.
+**Liquidations.** A position that has lost 90% of its collateral can be liquidated by anyone, who earns 2% of the collateral. Our `scripts/liquidator.mjs` checks every minute.
 
 **Funding.** Once 8 hours have passed, funding is applied between the long and short side on the next trade, or by anyone through `apply_funding`.
 
