@@ -45,6 +45,8 @@ Low fees and fast confirmation make it practical to check grid bots and liquidat
 
 ## How it works
 
+We built our own on-chain price oracle for these metals, fed by Metals-API and delivered through Chainlink CRE.
+
 ```mermaid
 flowchart LR
   M[Metals-API] --> C[Chainlink CRE<br/>on AWS]
