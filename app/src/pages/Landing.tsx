@@ -7,6 +7,17 @@ import { useMineralFutures } from "@/hooks/useMineralFutures";
 import { COMMODITIES, COMMODITY_ICON, COMMODITY_LABEL, MINERAL_FUTURES_PROGRAM_ID } from "@/constants/mineralFutures";
 
 const EXPLORER = `https://explorer.solana.com/address/${MINERAL_FUTURES_PROGRAM_ID.toBase58()}?cluster=devnet`;
+const VIDEO = "https://www.youtube.com/watch?v=i559y7N3rVc";
+const GITHUB = "https://github.com/jrmaktub/ore-index";
+const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+const PROOF = [
+  ["Position opened", "4J7X8xh2ay39HXb4bYMp3gFckpgGyudT1we6Rj1o9kEZHDWrsmUVTe1GvbBtjHhk4YAGPgYaNipfybjdyD4fdCaX"],
+  ["Closed and paid out", "58f4rcLBMApn7Hhu66gyVZoBaNcE6farehsw5X1MRiZju6dnJp9yg3KEnrK86e5eXj4tZRKrwdFnBsgjxjHJ11E7"],
+  ["Liquidation", "j8XkBcRa9eEFd3Qb9J1EEvPAUxp5hGXTDJ9RpdAYzYfGNFaeTBxcUkxY95gLACUCmbjp2MKcmwbQT47VsGsC2mm"],
+  ["Bot traded by keeper", "42cNvHzyiuH7SVHJeYsAZTciuQEpZRwfTryuztEd8NQw4hL7V1rmvbT7PLj94jfTt2EQRBmC1nhj28NtLLGJ6CcG"],
+  ["Bot ended", "a3hHLZU5RBLPjmB5aNa74Nq1fAceFEQuzZoLXKYYVKgCvj98Jq6CwVJA5BDKcDh2Gb5fqDMdmKkDFwCf6H45Bok"],
+  ["Chainlink price report", "2zUgbaq9R1tBVHDuFg8AxRMr2wcoqqzqxk4DnNsfZq45FpEjC2b4Ybx3o88dBPgiEFFjaYFBdo5zJdTqkXUQi5Wh"],
+];
 const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
 const ago = (ts: number) => {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
@@ -50,6 +61,11 @@ export default function Landing() {
             <Button asChild size="lg" variant="outline" className="h-12 px-8 text-base">
               <a href={EXPLORER} target="_blank" rel="noreferrer">
                 View on Solana
+              </a>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="h-12 px-8 text-base">
+              <a href={VIDEO} target="_blank" rel="noreferrer">
+                Watch the demo
               </a>
             </Button>
           </div>
@@ -103,6 +119,35 @@ export default function Landing() {
               <Link to="/bot" className="text-primary hover:underline">create a grid bot</Link>.
             </li>
           </ol>
+        </div>
+
+        <div className="max-w-5xl mx-auto mt-16 grid sm:grid-cols-3 gap-3 text-left">
+          {[
+            ["For producers and buyers", "Hedge antimony, tungsten or NdPr prices."],
+            ["For traders", "Get exposure to critical minerals without handling a tonne."],
+            ["Why Solana", "Low fees and fast confirmation make it practical to check grid bots and liquidations every minute, even for small positions."],
+          ].map(([t, d]) => (
+            <div key={t} className="rounded-xl border border-border/50 bg-[hsl(240,10%,8%)] p-5">
+              <div className="font-semibold text-primary">{t}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{d}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="max-w-5xl mx-auto mt-16 text-center">
+          <h2 className="text-2xl font-bold">Proof on-chain</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Real transactions from our program. Click to check them on Solana Explorer.</p>
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {PROOF.map(([label, sig]) => (
+              <a key={sig} href={tx(sig)} target="_blank" rel="noreferrer"
+                className="rounded-xl border border-border/50 p-4 text-sm font-semibold hover:border-primary/40 transition-all">
+                {label} <span className="text-primary">↗</span>
+              </a>
+            ))}
+          </div>
+          <a href={GITHUB} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm text-primary hover:underline">
+            Read the code on GitHub
+          </a>
         </div>
 
         <div className="max-w-5xl mx-auto mt-16 text-left">
