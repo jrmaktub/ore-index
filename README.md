@@ -2,7 +2,7 @@
 
 Perpetual futures for critical minerals on Solana. Go long or short on antimony, tungsten and NdPr oxide with SOL, up to 10x.
 
-**Live:** [oreindex.net](https://oreindex.net) (devnet) · **Program:** [`38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5`](https://explorer.solana.com/address/38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5?cluster=devnet)
+**Live:** [oreindex.net](https://oreindex.net) (devnet) · **Video:** [watch the demo](https://www.youtube.com/watch?v=i559y7N3rVc) · **Program:** [`38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5`](https://explorer.solana.com/address/38z5oKzgMvp8roHCAb9wdXJGAo4JWztaHmCJ9EC29xK5?cluster=devnet)
 
 ## Why
 
