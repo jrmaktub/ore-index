@@ -23,6 +23,12 @@ These metals run the defence, chip and clean-energy supply chains, yet there is 
 
 Low fees and fast confirmation make it practical to check grid bots and liquidations every minute, even for small positions. Positions, collateral, bots and price history all live on-chain.
 
+## Where we fit
+
+- **Perpetuals:** margin and risk engine (isolated margin up to 10x, funding, price limits), liquidations and keepers.
+- **Trading:** on-chain grid bot and trading agent.
+- **Infrastructure:** price feed and oracle (Metals-API and Chainlink CRE), on-chain price history and settlement in SOL, and a risk view showing the pot, open interest and liquidation prices.
+
 ## Try it
 
 1. Switch Phantom to Solana devnet.
