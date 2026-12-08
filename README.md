@@ -14,6 +14,15 @@ These metals run the defence, chip and clean-energy supply chains, yet there is 
 | [Tungsten (APT)](https://explorer.solana.com/address/BuXKjatXfGWosoSGF3ZGwrp4pBZoXXaSShpahTXrS2ZS?cluster=devnet) | Cutting tools, defence, chips | ~$5B |
 | [NdPr oxide](https://explorer.solana.com/address/5GWZWvC9km61a5r3E9e4ek2T5u2AqR5egpNRRCRkVdXX?cluster=devnet) | Magnets for electric motors and wind turbines | ~$5B |
 
+## Who it's for
+
+- **Producers and buyers** who want to hedge antimony, tungsten or NdPr prices.
+- **Traders** who want exposure to critical minerals without handling a tonne.
+
+## Why Solana
+
+Low fees and fast confirmation make it practical to check grid bots and liquidations every minute, even for small positions. Positions, collateral, bots and price history all live on-chain.
+
 ## Try it
 
 1. Switch Phantom to Solana devnet.
@@ -67,6 +76,10 @@ The app reads everything straight from the chain. There is no backend database.
 [Bot traded by keeper](https://explorer.solana.com/tx/42cNvHzyiuH7SVHJeYsAZTciuQEpZRwfTryuztEd8NQw4hL7V1rmvbT7PLj94jfTt2EQRBmC1nhj28NtLLGJ6CcG?cluster=devnet) ·
 [Bot ended](https://explorer.solana.com/tx/a3hHLZU5RBLPjmB5aNa74Nq1fAceFEQuzZoLXKYYVKgCvj98Jq6CwVJA5BDKcDh2Gb5fqDMdmKkDFwCf6H45Bok?cluster=devnet) ·
 [Chainlink price report](https://explorer.solana.com/tx/2zUgbaq9R1tBVHDuFg8AxRMr2wcoqqzqxk4DnNsfZq45FpEjC2b4Ybx3o88dBPgiEFFjaYFBdo5zJdTqkXUQi5Wh?cluster=devnet)
+
+## Built with
+
+Open-source components: Anchor, Solana web3.js, React, Vite, Tailwind CSS, Radix, Recharts, Lucide, Sonner and the Chainlink CRE SDK.
 
 ## Code
 
