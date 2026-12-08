@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-07T20:33:02.750Z",
+  "updated": "2026-12-08T00:33:02.200Z",
   "ANTIMONY": 13875,
   "NDPR_OXIDE": 98287,
-  "TUNGSTEN_APT": 145413,
+  "TUNGSTEN_APT": 145505,
   "method": "Spot quotes from Metals-API in USD per tonne, delivered by a Chainlink CRE workflow and a second job every 4 hours, moved at most 20% per update.",
   "sources": {
     "ANTIMONY": {
@@ -12,7 +12,7 @@
       "spot": 98287
     },
     "TUNGSTEN_APT": {
-      "spot": 145413
+      "spot": 145505
     }
   },
   "attribution": "Spot prices: Metals-API."
