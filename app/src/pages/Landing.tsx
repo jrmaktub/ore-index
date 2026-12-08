@@ -65,7 +65,7 @@ export default function Landing() {
           </div>
         )}
         {live.length > 0 && (
-          <div className="max-w-5xl mx-auto mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="max-w-5xl mx-auto mt-3 grid sm:grid-cols-3 gap-3">
             {live.map((c) => (
               <Link
                 key={c}
@@ -85,6 +85,25 @@ export default function Landing() {
             ))}
           </div>
         )}
+
+        <div className="max-w-5xl mx-auto mt-16 rounded-xl border border-primary/30 p-5 text-left">
+          <h2 className="font-semibold text-center">Try it in 3 steps</h2>
+          <ol className="mt-3 grid sm:grid-cols-3 gap-3 text-sm text-muted-foreground">
+            <li><span className="text-primary font-mono mr-2">1</span>Switch Phantom to devnet.</li>
+            <li>
+              <span className="text-primary font-mono mr-2">2</span>Get free SOL at{" "}
+              <a href="https://faucet.solana.com" target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                faucet.solana.com
+              </a>
+              .
+            </li>
+            <li>
+              <span className="text-primary font-mono mr-2">3</span>
+              <Link to="/trade" className="text-primary hover:underline">Trade</Link> or{" "}
+              <Link to="/bot" className="text-primary hover:underline">create a grid bot</Link>.
+            </li>
+          </ol>
+        </div>
 
         <div className="max-w-5xl mx-auto mt-16 text-left">
           <h2 className="text-2xl font-bold text-center">How it works</h2>

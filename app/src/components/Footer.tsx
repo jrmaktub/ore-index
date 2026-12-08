@@ -9,7 +9,7 @@ const Footer = () => (
         ops@oreindex.net
       </a>
       <p className="text-xs text-muted-foreground">
-        Prices come from published market assessments and are for information only. Not investment advice.
+        Spot prices from Metals-API.
       </p>
     </div>
   </footer>
